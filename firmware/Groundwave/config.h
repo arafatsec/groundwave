@@ -3,7 +3,7 @@
 // factory defaults and hardware constants.
 #pragma once
 
-#define FW_VERSION "2.3.0"
+#define FW_VERSION "2.4.0"
 #define PRODUCT_NAME "Groundwave"
 
 // ---------------------------------------------------------------- radio
@@ -24,6 +24,7 @@
 #define DEFAULT_CHANNEL     1           // Wi-Fi / ESP-NOW channel, both nodes must match
 #define DEFAULT_AP_PASS     "groundwave" // 8+ chars, or "" for an open network
 #define DEFAULT_SOUND       true
+#define DEFAULT_NET_KEY     "groundwave-default-key"  // shared radio secret; UI warns until changed
 
 // ---------------------------------------------------------------- pins
 #define PIN_LORA_RX   17   // ESP32 RX2 <- RYLR998 TXD
@@ -38,7 +39,13 @@
 #define PIN_BOOT_BTN  0    // hold 5 s at runtime -> factory reset
 
 // ---------------------------------------------------------------- limits
+#if TRANSPORT == TRANSPORT_LORA
+#define MAX_TEXT_BYTES  140   // encrypted frame must fit 240 base64 chars on air
+#else
 #define MAX_TEXT_BYTES  200   // per message, UTF-8 bytes
+#endif
+#define MIN_KEY_LEN     8
+#define MAX_KEY_LEN     64
 #define MAX_NAME_LEN    24
 #define HISTORY_SIZE    60    // messages kept in RAM for re-syncing phones
 #define OUTBOX_SIZE     16    // undelivered outgoing messages

@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.4.0 (2026-11-28)
+
+### Security
+- **Encrypted radio link:** every frame is AES-256-GCM encrypted and authenticated with a key
+  derived (PBKDF2-HMAC-SHA256) from a shared network key. Forged, tampered or wrong-key frames are
+  rejected and counted.
+- **Replay protection:** persistent per-node boot counter + per-frame counter with a 64-frame
+  window, and frames bound to the receiver's boot so recordings can't be replayed after a reboot.
+- **Wi-Fi hardening:** WPA2/WPA3 transition mode (SAE forward secrecy) and Protected Management
+  Frames against deauth attacks.
+- UI: network key field with a secure **Generate** button, CRYPTO telemetry tile, security section
+  in diagnostics (cipher, key, Wi-Fi mode, rejected frames), and an INSECURE warning strip while
+  default secrets are in use. USB console `/key`.
+- 15 unit tests (tampered body/header/tag, wrong key, truncation, replay, out-of-order, old boot).
+- docs/security.md threat model.
+
+### Changed
+- Protocol v4 frame format (incompatible with 2.3; update both nodes). LoRa frames are base64 and
+  messages are limited to 140 bytes on LoRa.
+
 ## 2.3.0 (2026-11-28)
 
 ### Changed

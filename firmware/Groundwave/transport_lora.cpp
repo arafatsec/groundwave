@@ -1,17 +1,17 @@
 #include "config.h"
 #if TRANSPORT == TRANSPORT_LORA
 
+#include <mbedtls/base64.h>
+#include "protocol.h"
 #include "settings.h"
 #include "transport.h"
 
 // REYAX RYLR998 / RYLR498 over UART AT commands.
-// The module handles addressing (AT+ADDRESS) and network filtering
-// (AT+NETWORKID), so on air we only carry a compact ASCII frame:
-//
-//   <type digit><4 hex id><payload with '\n' escaped as 0x1E>
-//
-// The module accepts one AT+SEND at a time, so every command goes through a
-// small queue and waits for +OK / +ERR before the next one.
+// The module's AT interface is text-only, so each encrypted frame is sent as
+// base64: AT+SEND=<to>,<len>,<base64 frame>. Max 240 chars on air means a
+// frame of up to 180 bytes, hence the smaller MAX_TEXT_BYTES for LoRa.
+// The module accepts one AT+SEND at a time, so every command is queued and
+// waits for +OK / +ERR before the next one.
 
 namespace {
 
@@ -20,7 +20,7 @@ TransportRxHandler handler = nullptr;
 
 constexpr size_t kQueueSize = 10;
 constexpr uint32_t kCmdTimeoutMs = 3000;
-constexpr char kNewlineEscape = 0x1E;
+constexpr size_t kMaxAirChars = 240;
 
 String queue[kQueueSize];
 size_t qHead = 0, qCount = 0;
@@ -47,49 +47,24 @@ void pump() {
   busySince = millis();
 }
 
-int hexVal(char c) {
-  if (c >= '0' && c <= '9') return c - '0';
-  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-  return -1;
-}
-
-// +RCV=<from>,<len>,<data>,<rssi>,<snr>   (data may contain commas)
+// +RCV=<from>,<len>,<base64>,<rssi>,<snr>
 void parseRcv(const String& s) {
   int c1 = s.indexOf(',');
-  if (c1 < 0) return;
-  int c2 = s.indexOf(',', c1 + 1);
+  int c2 = c1 < 0 ? -1 : s.indexOf(',', c1 + 1);
   if (c2 < 0) return;
-  int from = s.substring(0, c1).toInt();
   int len = s.substring(c1 + 1, c2).toInt();
   int start = c2 + 1;
-  if (start + len > (int)s.length() || len < 5) return;
-  String data = s.substring(start, start + len);
+  if (len <= 0 || start + len > (int)s.length()) return;
   String rest = s.substring(start + len);  // ",rssi,snr"
   int c3 = rest.indexOf(',', 1);
   if (c3 < 0) return;
   int rssi = rest.substring(1, c3).toInt();
   int snr = rest.substring(c3 + 1).toInt();
 
-  uint8_t type = data[0] - '0';
-  if (!om::isKnownType(type)) return;
-  int id = 0;
-  for (int i = 1; i <= 4; i++) {
-    int v = hexVal(data[i]);
-    if (v < 0) return;
-    id = (id << 4) | v;
-  }
-
-  om::Packet p;
-  p.type = (om::PacketType)type;
-  p.netId = settings.networkId;  // module already filtered by network
-  p.from = (uint8_t)from;
-  p.to = settings.nodeAddr;
-  p.id = (uint16_t)id;
-  String payload = data.substring(5);
-  payload.replace(String(kNewlineEscape), "\n");
-  p.setPayload(payload.c_str(), payload.length());
-  if (handler) handler(p, rssi, snr);
+  uint8_t frame[gw::kMaxFrame];
+  size_t n = 0;
+  if (mbedtls_base64_decode(frame, sizeof(frame), &n, (const uint8_t*)s.c_str() + start, len) != 0) return;
+  if (handler) handler(frame, n, rssi, snr);
 }
 
 void handleLine(String l) {
@@ -136,17 +111,16 @@ void transportPoll() {
   pump();
 }
 
-bool transportSend(const om::Packet& pkt) {
-  char head[6];
-  snprintf(head, sizeof(head), "%u%04X", (unsigned)pkt.type, pkt.id);
-  String frame = head;
-  for (size_t i = 0; i < pkt.len; i++) {
-    char c = (char)pkt.payload[i];
-    if (c == '\r') continue;
-    frame += (c == '\n') ? kNewlineEscape : c;
+bool transportSend(const uint8_t* frame, size_t len, uint8_t to) {
+  char b64[kMaxAirChars + 4];
+  size_t n = 0;
+  if (mbedtls_base64_encode((uint8_t*)b64, sizeof(b64), &n, frame, len) != 0 || n > kMaxAirChars) {
+    Serial.println("[RADIO] frame too large for LoRa");
+    return false;
   }
-  int to = pkt.to == om::kBroadcast ? 0 : pkt.to;  // RYLR998 address 0 = broadcast
-  return enqueue("AT+SEND=" + String(to) + "," + String(frame.length()) + "," + frame);
+  b64[n] = 0;
+  int addr = to == gw::kBroadcast ? 0 : to;  // RYLR998 address 0 = broadcast
+  return enqueue("AT+SEND=" + String(addr) + "," + String(n) + "," + String(b64));
 }
 
 const char* transportName() { return "LoRa"; }

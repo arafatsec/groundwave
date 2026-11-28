@@ -8,13 +8,14 @@ Each phone connects to its own ESP32's Wi-Fi hotspot and opens a chat page. The 
  Phone A ──Wi-Fi──▶ ESP32 node 1  ◀── ESP-NOW / LoRa radio ──▶  ESP32 node 2 ◀──Wi-Fi── Phone B
 ```
 
-![Firmware build](https://img.shields.io/badge/firmware-v2.3.0-ffad1f) ![Platform](https://img.shields.io/badge/platform-ESP32-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey)
+![Firmware build](https://img.shields.io/badge/firmware-v2.4.0-ffad1f) ![Platform](https://img.shields.io/badge/platform-ESP32-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 ---
 
 ## Features
 
 - **Works anywhere.** Nothing to install on the phone; any browser works.
+- **Encrypted and tamper-proof.** Every radio packet is protected with AES-256-GCM using your own network key, with replay protection. The hotspot uses WPA2/WPA3 with protected management frames. See [docs/security.md](docs/security.md).
 - **Delivery and read receipts.** ✓ sent, ✓✓ delivered, 👁 seen (the other phone has the chat open).
 - **Typing indicator.** See when the other person is typing, like WhatsApp.
 - **Store-and-forward.** If the other node is off or out of range, messages wait on your node and are delivered automatically when it comes back (up to 30 minutes).
@@ -55,11 +56,11 @@ With LoRa modules fitted, use `lora_a` / `lora_b` instead. Arduino IDE users can
 2. The chat opens automatically. If it doesn't, browse to **http://192.168.4.1**.
 3. If the phone warns that the network has no internet, choose **stay connected** / **use network as is**.
 
-Change names and passwords in **⚙ Settings** on each node.
+**Secure it (2 minutes).** On node 1 open **⚙ → Radio encryption → Generate**, copy the key, then enter the **same key** on node 2. Also change the Wi-Fi password on both. Until you do, a yellow *INSECURE* strip reminds you.
 
 ### 3. No phone? Use USB
 
-Open a serial monitor at **115200 baud** (`pio device monitor`) and type a message. Commands: `/status`, `/typing`, `/seen`, `/name <name>`, `/reboot`, `/factory`, `/help`.
+Open a serial monitor at **115200 baud** (`pio device monitor`) and type a message. Commands: `/status`, `/key <secret>`, `/typing`, `/seen`, `/name <name>`, `/reboot`, `/factory`, `/help`.
 
 ## Configuration
 
@@ -74,6 +75,7 @@ Everything is set from **⚙ Settings** in the web page and stored in the board'
 | Radio channel | `1` | ESP-NOW only, same on both nodes |
 | Wi-Fi name | `Groundwave-1` / `-2` | |
 | Wi-Fi password | `groundwave` | 8–63 characters, or an open network |
+| Network key | `groundwave-default-key` | **change it**; must be identical on both nodes |
 | Buzzer | on | |
 
 **Factory reset:** hold the **BOOT** button for 5 seconds while the node is running, or type `/factory` in the serial console.
@@ -119,7 +121,8 @@ The UI lives in `firmware/web/`. It is packed into `web_ui.h` automatically befo
 
 More detail:
 - [docs/architecture.md](docs/architecture.md): how the firmware is organised and how a message travels
-- [docs/protocol.md](docs/protocol.md): radio packet format and WebSocket API
+- [docs/security.md](docs/security.md): threat model and how each attack is stopped
+- [docs/protocol.md](docs/protocol.md): encrypted frame format and WebSocket API
 - [docs/lora-rylr998-design-notes.md](docs/lora-rylr998-design-notes.md): LoRa wiring, power and RF notes
 
 ### Arduino IDE
@@ -143,14 +146,14 @@ More detail:
 
 ## Limitations
 
-- **Not encrypted.** Anyone with a compatible device on the same channel can read the radio traffic. Use the Wi-Fi password to keep strangers off your node.
+- **The chat page is plain HTTP inside the Wi-Fi.** Anyone who knows your Wi-Fi password can join and read it, so treat that password like a room key. The radio link between nodes is always encrypted.
 - **Two nodes only.** The design is 1-to-1, not a mesh.
 - **History lives in RAM.** A node restart clears it, though undelivered messages are retried until then.
 - **LoRa duty cycle.** In regions with duty-cycle limits (e.g. EU 868 MHz), keep range tests short.
 
 ## Roadmap
 
-Encrypted links (ESP-NOW unicast with a shared key), group chat for more than two nodes, a small OLED + keyboard node, history saved to flash, OTA firmware updates.
+Group chat with per-device keys for more than two nodes, a small OLED + keyboard node, history saved to flash, OTA firmware updates.
 
 ## Credits and license
 

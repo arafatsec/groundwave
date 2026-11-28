@@ -43,6 +43,7 @@
     <div class="tm"><label>RSSI</label><b id="tmRssi">---</b></div>
     <div class="tm"><label>SNR</label><b id="tmSnr">---</b></div>
     <div class="tm"><label>LINK Q</label><b id="tmQ">---</b></div>
+    <div class="tm"><label>CRYPTO</label><b id="tmSec">---</b></div>
     <div class="tm"><label>FREQ</label><b id="tmFreq">---</b></div>
     <div class="tm"><label>TX Q</label><b id="tmPend">-</b></div>
     <div class="tm"><label>UPTIME</label><b id="tmUp">--</b></div>
@@ -50,6 +51,7 @@
   </div>
 
   <div class="banner hidden" id="banner"></div>
+  <button class="sec-banner hidden" id="secBanner"></button>
 
   <!-- ============================================================ chat -->
   <main id="chat" aria-live="polite">
@@ -112,6 +114,14 @@
         <dt>UPTIME</dt><dd id="kvUptime">--</dd>
         <dt>FIRMWARE</dt><dd id="kvFw">--</dd>
       </dl>
+      <div class="section-label">SECURITY</div>
+      <dl class="kv">
+        <dt>RADIO LINK</dt><dd id="kvCipher">--</dd>
+        <dt>NETWORK KEY</dt><dd id="kvKey">--</dd>
+        <dt>WI-FI</dt><dd id="kvWifi">--</dd>
+        <dt>REJECTED FRAMES</dt><dd id="kvRejected">--</dd>
+      </dl>
+      <p class="hint">Rejected frames are radio packets that failed authentication: forged, tampered with, replayed, or sent with a different key.</p>
     </div>
   </div>
 
@@ -138,6 +148,16 @@
           <label class="field" id="chField"><span>RF CHANNEL</span><select id="sCh"></select></label>
         </div>
         <p class="hint">Both nodes need the same network ID and channel, with their addresses swapped (1 ↔ 2).</p>
+
+        <div class="section-label">RADIO ENCRYPTION</div>
+        <label class="field"><span>NETWORK KEY (SHARED SECRET)</span>
+          <div class="keyrow">
+            <input id="sKey" type="password" minlength="8" maxlength="64" placeholder="Unchanged" autocomplete="off" spellcheck="false">
+            <button type="button" class="btn ghost small" id="keyShow">SHOW</button>
+            <button type="button" class="btn ghost small" id="keyGen">GENERATE</button>
+          </div>
+        </label>
+        <p class="hint">Must be identical on both nodes. Without it nobody can read, fake or replay your messages. Generate one here, then type the same key on the other node.</p>
 
         <div class="section-label">WI-FI HOTSPOT</div>
         <label class="field"><span>SSID</span><input id="sSsid" maxlength="32" required></label>

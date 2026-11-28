@@ -375,6 +375,8 @@
     $("kvClients").textContent = s.clients;
     $("kvHeap").textContent = `${Math.round(s.heap / 1024)} KB`;
     $("kvUptime").textContent = fmtUptime(s.uptime);
+    $("kvRejected").textContent = s.rejected ?? 0;
+    $("kvRejected").className = s.rejected ? "warn" : "good";
 
     if (!!s.rt !== rt.running) rt.setRunning(!!s.rt, false);
   }
@@ -389,9 +391,30 @@
     $("kvNet").textContent = i.node.net;
     $("kvSsid").textContent = i.node.ssid;
     $("kvFw").textContent = "Groundwave v" + i.fw;
+    renderSecurity();
     setTm("tmFreq", `${mhz} MHz`);
     $("chField").classList.toggle("hidden", i.transport !== "ESP-NOW");
   }
+
+  function renderSecurity() {
+    const sec = state.info?.sec;
+    if (!sec) return;
+    const weak = [];
+    if (sec.defaultKey) weak.push("default network key");
+    if (sec.wifi === "OPEN") weak.push("open Wi-Fi");
+    else if (sec.defaultPass) weak.push("default Wi-Fi password");
+    setTm("tmSec", sec.defaultKey ? "DEFAULT KEY" : "AES-256", sec.defaultKey ? "warn" : "good");
+    $("kvCipher").textContent = sec.cipher;
+    $("kvCipher").className = "good";
+    $("kvKey").textContent = sec.defaultKey ? "DEFAULT, CHANGE IT" : "CUSTOM";
+    $("kvKey").className = sec.defaultKey ? "warn" : "good";
+    $("kvWifi").textContent = sec.wifi === "OPEN" ? "OPEN, NO PASSWORD" : sec.wifi + (sec.defaultPass ? " · DEFAULT PASSWORD" : "");
+    $("kvWifi").className = sec.wifi === "OPEN" || sec.defaultPass ? "warn" : "good";
+    const b = $("secBanner");
+    b.classList.toggle("hidden", weak.length === 0);
+    b.textContent = `⚠ INSECURE: ${weak.join(" + ")}. Tap to fix in config.`;
+  }
+  $("secBanner").onclick = () => $("settingsBtn").click();
 
   setInterval(() => {
     const d = new Date();
@@ -543,7 +566,27 @@
     $("sOpen").checked = !s.hasPass;
     $("sPass").disabled = !s.hasPass;
     $("sSound").checked = s.sound;
+    $("sKey").value = "";
+    $("sKey").type = "password";
+    $("keyShow").textContent = "SHOW";
+    $("sKey").placeholder = s.customKey ? "Unchanged (custom key set)" : "Default key in use: set one";
   }
+
+  $("keyShow").onclick = () => {
+    const k = $("sKey");
+    k.type = k.type === "password" ? "text" : "password";
+    $("keyShow").textContent = k.type === "password" ? "SHOW" : "HIDE";
+  };
+  $("keyGen").onclick = () => {
+    // 20 chars from an unambiguous alphabet (~100 bits), grouped for easy copying
+    const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const r = new Uint32Array(20);
+    crypto.getRandomValues(r);
+    const raw = [...r].map((x) => abc[x % abc.length]).join("");
+    $("sKey").value = raw.match(/.{1,5}/g).join("-");
+    $("sKey").type = "text";
+    $("keyShow").textContent = "HIDE";
+  };
 
   $("sOpen").onchange = (e) => { $("sPass").disabled = e.target.checked; };
 
@@ -557,6 +600,8 @@
     e.preventDefault();
     const open = $("sOpen").checked;
     const pass = $("sPass").value;
+    const key = $("sKey").value.trim();
+    if (key && (key.length < 8 || key.length > 64)) return showSettingsError("Network key must be 8-64 characters");
     if (!open && pass && pass.length < 8) return showSettingsError("Passphrase needs at least 8 characters");
     if (!open && !pass && $("sPass").placeholder.startsWith("None")) {
       return showSettingsError("Enter a passphrase, or enable Open network");
@@ -572,6 +617,7 @@
       pass: open ? "" : pass,
       openNetwork: open,
       sound: $("sSound").checked,
+      key,
     });
   };
 

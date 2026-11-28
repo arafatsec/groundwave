@@ -1,5 +1,6 @@
 #include "console.h"
 #include "config.h"
+#include "secure.h"
 #include "settings.h"
 #include "transport.h"
 #include "web.h"
@@ -15,6 +16,9 @@ void printStatus() {
                 p.online() ? "ONLINE" : "offline");
   if (p.everHeard) Serial.printf(" (%s, %d dBm, %ld ms ago)", p.displayName().c_str(), p.rssi, (long)p.agoMs());
   Serial.printf(", pending %u, heap %u\n", (unsigned)messengerPendingCount(), ESP.getFreeHeap());
+  Serial.printf("[STATUS] Link AES-256-GCM, key %s, boot #%lu, rejected frames %lu\n",
+                secureUsingDefaultKey() ? "DEFAULT (change it!)" : "custom", (unsigned long)secureBootCounter(),
+                (unsigned long)secureRejectedCount());
 }
 
 void printHelp() {
@@ -25,6 +29,7 @@ void printHelp() {
       "  /typing       tell the other node you are typing\n"
       "  /seen         mark received messages as seen\n"
       "  /name <name>  set this node's display name (restarts)\n"
+      "  /key <secret> set the shared network key, same on both nodes (restarts)\n"
       "  /reboot       restart\n"
       "  /factory      erase settings and restart");
 }
@@ -46,6 +51,17 @@ void handle(String s) {
     settingsFactoryReset();
     Serial.println("[CFG] Factory reset");
     webScheduleRestart(200);
+  } else if (s.startsWith("/key ")) {
+    Settings n = settings;
+    n.netKey = s.substring(5);
+    n.netKey.trim();
+    String err;
+    if (settingsSave(n, err)) {
+      Serial.println("[CFG] Network key saved, restarting");
+      webScheduleRestart(200);
+    } else {
+      Serial.printf("[CFG] %s\n", err.c_str());
+    }
   } else if (s.startsWith("/name ")) {
     Settings n = settings;
     n.nodeName = s.substring(6);

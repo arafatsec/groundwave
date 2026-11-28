@@ -4,6 +4,7 @@
 #include "config.h"
 #include "indicator.h"
 #include "protocol.h"
+#include "secure.h"
 #include "settings.h"
 #include "transport.h"
 
@@ -27,7 +28,7 @@ uint32_t typingSentAt = 0;
 bool seenValid = false;
 uint16_t lastSeenWire = 0;
 uint32_t lastHelloAt = 0;
-om::DedupeWindow<16> dedupe;
+gw::DedupeWindow<16> dedupe;
 
 bool timeKnown = false;
 double epochOffsetMs = 0;
@@ -64,21 +65,23 @@ ChatMessage& addMessage() {
   return history[idx];
 }
 
-void send(om::PacketType type, uint8_t to, uint16_t id, const String& payload = String()) {
-  om::Packet p;
+void send(gw::PacketType type, uint8_t to, uint16_t id, const String& payload = String()) {
+  gw::Packet p;
   p.type = type;
   p.netId = settings.networkId;
   p.from = settings.nodeAddr;
   p.to = to;
   p.id = id;
   p.setPayload(payload.c_str(), payload.length());
-  transportSend(p);
+  uint8_t frame[gw::kMaxFrame];
+  size_t n = secureSeal(p, frame, sizeof(frame));
+  if (n) transportSend(frame, n, to);
 }
 
 void transmit(ChatMessage& m) {
   m.attempts++;
   m.lastTryAt = millis();
-  send(om::PacketType::Data, settings.peerAddr, m.wireId, m.text);
+  send(gw::PacketType::Data, settings.peerAddr, m.wireId, m.text);
 }
 
 void wakeQueued() {
@@ -95,7 +98,7 @@ void sendHello() {
     snprintf(tail, sizeof(tail), "\x1F%04X", lastSeenWire);
     payload += tail;
   }
-  send(om::PacketType::Hello, om::kBroadcast, 0, payload);
+  send(gw::PacketType::Hello, gw::kBroadcast, 0, payload);
 }
 
 // The peer displayed our message with this wire id: it and every earlier
@@ -126,10 +129,10 @@ int hexDigit(uint8_t c) {
   return -1;
 }
 
-void onPacket(const om::Packet& p, int rssi, int snr) {
+void onPacket(const gw::Packet& p, int rssi, int snr) {
   if (p.netId != settings.networkId) return;
   if (p.from == settings.nodeAddr || p.from != settings.peerAddr) return;
-  if (p.to != settings.nodeAddr && p.to != om::kBroadcast) return;
+  if (p.to != settings.nodeAddr && p.to != gw::kBroadcast) return;
 
   peer.everHeard = true;
   peer.lastHeard = millis();
@@ -137,7 +140,7 @@ void onPacket(const om::Packet& p, int rssi, int snr) {
   peer.snr = snr;
 
   switch (p.type) {
-    case om::PacketType::Hello: {
+    case gw::PacketType::Hello: {
       String name;
       size_t i = 0;
       for (; i < p.len && p.payload[i] != 0x1F && name.length() < MAX_NAME_LEN; i++) name += (char)p.payload[i];
@@ -159,15 +162,15 @@ void onPacket(const om::Packet& p, int rssi, int snr) {
       break;
     }
 
-    case om::PacketType::Typing:
+    case gw::PacketType::Typing:
       peer.typingUntil = p.id ? (millis() + TYPING_TIMEOUT_MS) | 1 : 0;
       break;
 
-    case om::PacketType::Seen:
+    case gw::PacketType::Seen:
       applySeen(p.id);
       break;
 
-    case om::PacketType::Ack:
+    case gw::PacketType::Ack:
       if (inflight >= 0 && history[inflight].wireId == p.id) {
         ChatMessage& m = history[inflight];
         m.state = MsgState::Delivered;
@@ -177,9 +180,9 @@ void onPacket(const om::Packet& p, int rssi, int snr) {
       }
       break;
 
-    case om::PacketType::Data: {
+    case gw::PacketType::Data: {
       peer.typingUntil = 0;  // a message arrived: they stopped typing
-      send(om::PacketType::Ack, p.from, p.id);  // ACK duplicates too: our last ACK may have been lost
+      send(gw::PacketType::Ack, p.from, p.id);  // ACK duplicates too: our last ACK may have been lost
       if (dedupe.seen(p.from, p.id, millis())) break;
       ChatMessage& m = addMessage();
       m.id = nextId++;
@@ -196,11 +199,11 @@ void onPacket(const om::Packet& p, int rssi, int snr) {
       break;
     }
 
-    case om::PacketType::Ping:
-      send(om::PacketType::Pong, p.from, p.id);
+    case gw::PacketType::Ping:
+      send(gw::PacketType::Pong, p.from, p.id);
       break;
 
-    case om::PacketType::Pong:
+    case gw::PacketType::Pong:
       if (rtActive && rtAwaiting && p.id == (uint16_t)rtSeq) {
         rtAwaiting = false;
         if (events.onRange) events.onRange(RangeEvent::Result, rtSeq, rssi, snr, millis() - rtSentAt);
@@ -208,6 +211,13 @@ void onPacket(const om::Packet& p, int rssi, int snr) {
       }
       break;
   }
+}
+
+// Every received frame is authenticated and decrypted before the messenger
+// sees it; anything forged, tampered or replayed is dropped in secureOpen().
+void onFrame(const uint8_t* frame, size_t len, int rssi, int snr) {
+  gw::Packet p;
+  if (secureOpen(frame, len, p)) onPacket(p, rssi, snr);
 }
 
 void serviceOutbox() {
@@ -261,7 +271,7 @@ void serviceRangeTest() {
     rtSeq++;
     rtAwaiting = true;
     rtSentAt = now;
-    send(om::PacketType::Ping, settings.peerAddr, (uint16_t)rtSeq);
+    send(gw::PacketType::Ping, settings.peerAddr, (uint16_t)rtSeq);
     if (events.onRange) events.onRange(RangeEvent::Sent, rtSeq, 0, 0, 0);
   }
 }
@@ -284,7 +294,7 @@ void messengerBegin(const MessengerEvents& ev) {
   events = ev;
   nextId = (esp_random() & 0x7FFFFFF) + 1;  // random start: wire ids differ after a reboot
   lastHelloAt = millis() - HELLO_INTERVAL_MS; // announce immediately
-  transportBegin(onPacket);
+  transportBegin(onFrame);
 }
 
 void messengerLoop() {
@@ -358,10 +368,10 @@ void messengerSetTyping(bool typing) {
     if (typingActive && now - typingSentAt < TYPING_TX_MIN_MS) return;
     typingActive = true;
     typingSentAt = now;
-    send(om::PacketType::Typing, settings.peerAddr, 1);
+    send(gw::PacketType::Typing, settings.peerAddr, 1);
   } else if (typingActive) {
     typingActive = false;
-    send(om::PacketType::Typing, settings.peerAddr, 0);
+    send(gw::PacketType::Typing, settings.peerAddr, 0);
   }
 }
 
@@ -372,7 +382,7 @@ void messengerMarkSeen() {
     if (seenValid && m.wireId == lastSeenWire) return;  // already reported
     seenValid = true;
     lastSeenWire = m.wireId;
-    send(om::PacketType::Seen, settings.peerAddr, lastSeenWire);
+    send(gw::PacketType::Seen, settings.peerAddr, lastSeenWire);
     return;
   }
 }

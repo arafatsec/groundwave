@@ -4,8 +4,10 @@
 #include <DNSServer.h>
 #include <ESPAsyncWebServer.h>
 #include <WiFi.h>
+#include <esp_wifi.h>
 #include <vector>
 #include "config.h"
+#include "secure.h"
 #include "settings.h"
 #include "transport.h"
 #include "web_ui.h"
@@ -84,6 +86,7 @@ void sendStatus(AsyncWebSocketClient* c) {
   d["pending"] = messengerPendingCount();
   d["rt"] = rangeTestActive();
   d["clients"] = ws.count();
+  d["rejected"] = secureRejectedCount();
   sendTo(c, d);
 }
 
@@ -100,6 +103,11 @@ void sendInit(AsyncWebSocketClient* c) {
   node["peer"] = settings.peerAddr;
   node["net"] = settings.networkId;
   node["ssid"] = settings.apSsid;
+  JsonObject sec = d.createNestedObject("sec");
+  sec["cipher"] = "AES-256-GCM";
+  sec["defaultKey"] = secureUsingDefaultKey();
+  sec["defaultPass"] = settings.apPass == DEFAULT_AP_PASS;
+  sec["wifi"] = settings.apPass.length() ? "WPA2/WPA3" : "OPEN";
   sendTo(c, d);
 
   // history in chunks so we never overflow the client's send queue
@@ -130,6 +138,7 @@ void sendSettings(AsyncWebSocketClient* c) {
   d["ssid"] = settings.apSsid;
   d["hasPass"] = settings.apPass.length() > 0;
   d["sound"] = settings.sound;
+  d["customKey"] = !secureUsingDefaultKey();
   d["transport"] = transportName();
   sendTo(c, d);
 }
@@ -200,6 +209,7 @@ void handleCommand(const Command& cmd) {
     if (doc.containsKey("ch")) s.channel = doc["ch"].as<uint8_t>();
     if (doc.containsKey("ssid")) s.apSsid = String((const char*)(doc["ssid"] | ""));
     if (doc.containsKey("sound")) s.sound = doc["sound"].as<bool>();
+    if (doc["key"].is<const char*>() && strlen(doc["key"]) > 0) s.netKey = doc["key"].as<const char*>();
     if (doc["openNetwork"] | false) s.apPass = "";
     else if (doc["pass"].is<const char*>() && strlen(doc["pass"]) > 0) s.apPass = doc["pass"].as<const char*>();
 
@@ -248,11 +258,22 @@ void webBegin() {
   inboxLock = xSemaphoreCreateMutex();
 
   WiFi.mode(WIFI_AP);
-  WiFi.softAP(settings.apSsid.c_str(), settings.apPass.length() ? settings.apPass.c_str() : nullptr,
-              settings.channel);
+  bool secured = settings.apPass.length() > 0;
+  // WPA2/WPA3 transition mode: phones that support WPA3 use SAE, which keeps
+  // recorded traffic private even from someone who knows the password.
+  WiFi.softAP(settings.apSsid.c_str(), secured ? settings.apPass.c_str() : nullptr, settings.channel, 0, 4, false,
+              secured ? WIFI_AUTH_WPA2_WPA3_PSK : WIFI_AUTH_OPEN);
+  if (secured) {  // protected management frames: blocks forged deauth/disassoc
+    wifi_config_t cfg;
+    if (esp_wifi_get_config(WIFI_IF_AP, &cfg) == ESP_OK) {
+      cfg.ap.pmf_cfg.capable = true;
+      cfg.ap.pmf_cfg.required = false;  // stay compatible with older WPA2-only phones
+      esp_wifi_set_config(WIFI_IF_AP, &cfg);
+    }
+  }
   delay(100);
   Serial.printf("[WIFI] \"%s\" (%s) channel %u -> http://%s\n", settings.apSsid.c_str(),
-                settings.apPass.length() ? "WPA2" : "open", settings.channel,
+                secured ? "WPA2/WPA3+PMF" : "OPEN", settings.channel,
                 WiFi.softAPIP().toString().c_str());
 
   dns.start(53, "*", WiFi.softAPIP());  // every hostname -> us, so phones pop up the chat

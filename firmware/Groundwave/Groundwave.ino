@@ -7,7 +7,9 @@
 // Module map:
 //   config.h            compile-time defaults, pins, timing
 //   settings.*          runtime settings in NVS (edited from the web UI)
-//   protocol.h          over-the-air packet format (unit-tested)
+//   protocol.h          over-the-air frame format + anti-replay (unit-tested)
+//   frame_crypto.h      AES-256-GCM frame sealing (unit-tested)
+//   secure.*            key derivation, boot counters, frame verification
 //   transport_*.cpp     radio drivers (ESP-NOW / LoRa)
 //   messenger.*         outbox, ACKs, store-and-forward, history, range test
 //   web.*               Wi-Fi AP, captive DNS, HTTP + WebSocket API
@@ -20,6 +22,7 @@
 #include "console.h"
 #include "indicator.h"
 #include "messenger.h"
+#include "secure.h"
 #include "settings.h"
 #include "web.h"
 
@@ -63,6 +66,8 @@ void setup() {
 
   indicatorBegin();
   webBegin();  // Wi-Fi must be up before ESP-NOW starts
+
+  secureBegin();  // derive the radio key before any frame is sent
 
   MessengerEvents ev;
   ev.onMessage = onMessage;

@@ -17,6 +17,7 @@ Settings settingsDefaults() {
   s.apSsid = String(PRODUCT_NAME) + "-" + String(s.nodeAddr);
   s.apPass = DEFAULT_AP_PASS;
   s.sound = DEFAULT_SOUND;
+  s.netKey = DEFAULT_NET_KEY;
   return s;
 }
 
@@ -65,6 +66,7 @@ void settingsLoad() {
   settings.apSsid    = prefs.getString("ssid", d.apSsid);
   settings.apPass    = prefs.getString("pass", d.apPass);
   settings.sound     = prefs.getBool("sound", d.sound);
+  settings.netKey    = prefs.getString("key", d.netKey);
   prefs.end();
 
   String err;
@@ -98,6 +100,10 @@ bool settingsValidate(const Settings& s, String& error) {
     return false;
   }
 #endif
+  if (s.netKey.length() < MIN_KEY_LEN || s.netKey.length() > MAX_KEY_LEN) {
+    error = "Network key must be " + String(MIN_KEY_LEN) + "-" + String(MAX_KEY_LEN) + " characters";
+    return false;
+  }
   if (s.channel < 1 || s.channel > 13) {
     error = "Channel must be 1-13";
     return false;
@@ -125,6 +131,7 @@ bool settingsSave(const Settings& s, String& error) {
   prefs.putString("ssid", s.apSsid);
   prefs.putString("pass", s.apPass);
   prefs.putBool("sound", s.sound);
+  prefs.putString("key", s.netKey);
   if (loraChanged) prefs.putBool("loraDirty", true);
   prefs.end();
   settings = s;

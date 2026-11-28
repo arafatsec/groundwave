@@ -22,8 +22,10 @@ All code runs on the Arduino `loop()` task, except the two callbacks noted below
 | `Groundwave.ino` | Boot sequence, main loop, event fan-out to web and console, BOOT-button factory reset |
 | `config.h` | Version, factory defaults, pins, limits, per-transport timing |
 | `settings.*` | Settings stored in NVS (Preferences), with validation |
-| `protocol.h` | Packet encode/decode and duplicate window. Header-only and unit-tested |
-| `transport.h` | Radio interface: `begin / poll / send` |
+| `protocol.h` | Frame layout, anti-replay window, duplicate window. Header-only and unit-tested |
+| `frame_crypto.h` | AES-256-GCM seal/open of frames. Header-only and unit-tested |
+| `secure.*` | Key derivation (PBKDF2), boot/frame counters, the receive verification pipeline. See [security.md](security.md) |
+| `transport.h` | Radio interface: `begin / poll / send` of opaque encrypted frames |
 | `transport_espnow.cpp` | ESP-NOW broadcast. The receive callback (Wi-Fi task) pushes frames into a FreeRTOS queue |
 | `transport_lora.cpp` | RYLR998 AT driver. A command queue respects the module's one-`AT+SEND`-at-a-time rule |
 | `messenger.*` | Outbox, ACK/retry, store-and-forward, history ring, peer presence, range test |

@@ -11,6 +11,7 @@ struct Settings {
   String  apSsid;
   String  apPass;
   bool    sound;
+  String  netKey;   // shared radio secret, must match on both nodes
 };
 
 extern Settings settings;

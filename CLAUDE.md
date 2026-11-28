@@ -2,7 +2,7 @@
 
 Formerly "Offline Messenger" (renamed in v2.3.0).
 
-Two-node text chat with no internet. Each phone joins its node's Wi-Fi AP (Wi-Fi `Groundwave-1`/`-2`, password `groundwave`, http://192.168.4.1). Nodes talk over ESP-NOW (default) or a REYAX RYLR998 LoRa module. Firmware v2.3.0; see README.md, docs/architecture.md and docs/protocol.md.
+Two-node text chat with no internet. Each phone joins its node's Wi-Fi AP (Wi-Fi `Groundwave-1`/`-2`, password `groundwave`, http://192.168.4.1). Nodes talk over ESP-NOW (default) or a REYAX RYLR998 LoRa module. Firmware v2.4.0; see README.md, docs/architecture.md and docs/protocol.md.
 
 ## User's hardware
 - **No LoRa modules yet**: only 2 bare ESP32 boards (CH343 USB) on **COM3 = node 1** and **COM4 = node 2**.
@@ -11,7 +11,7 @@ Two-node text chat with no internet. Each phone joins its node's Wi-Fi AP (Wi-Fi
 ## Build / flash / test (from firmware/)
 - `pio` is not on PATH; use `python -m platformio …` (installed with pip --user).
 - Flash: `python -m platformio run -e node_a -t upload --upload-port COM3` (node_b → COM4).
-- Unit tests on the board: `python -m platformio test -e node_a --upload-port COM3 --test-port COM3` (9 protocol tests).
+- Unit tests on the board: `python -m platformio test -e node_a --upload-port COM3 --test-port COM3` (15 protocol/crypto tests).
 - UI preview without hardware: `python tools/ui_preview.py` → http://localhost:8765 (simulated node in tools/mock_ws.js).
 - Hardware test: open both COM ports with pyserial and type into the USB console (plain text = send). Holding RTS high with DTR low keeps a board in reset, which simulates the peer going offline.
 
@@ -28,4 +28,5 @@ Two-node text chat with no internet. Each phone joins its node's Wi-Fi AP (Wi-Fi
 - The module allows one AT+SEND in flight, so transport_lora.cpp queues commands. The frame is `<type digit><4 hex id><payload>`, with '\n' sent as 0x1E.
 - RYLR998 network ID must be 3–15 or 18.
 - The original v1 engineering doc is docs/lora-rylr998-design-notes.md. Original code credited "By SciCraft".
-- Sketch lives in `firmware/Groundwave/Groundwave.ino` (folder name must match the .ino for Arduino IDE). Radio magic is `GW`, protocol version 3.
+- Sketch lives in `firmware/Groundwave/Groundwave.ino` (folder name must match the .ino for Arduino IDE). Radio magic is `GW`, protocol version 4.
+- Security (docs/security.md): AES-256-GCM per frame (frame_crypto.h), key = PBKDF2 of `settings.netKey` (default `groundwave-default-key`). The boot counter is in NVS namespace "gwsec" (never cleared). secureOpen() pipeline: header filter, replay check, GCM open, rxBoot == myBoot (Hello exempt), then commit. Hotspot uses WPA2/WPA3 + PMF. Test a wrong key over USB with `/key <x>` on one board.

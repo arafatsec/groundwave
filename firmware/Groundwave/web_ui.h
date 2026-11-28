@@ -48,6 +48,7 @@ const char INDEX_HTML[] PROGMEM = R"RAWLITERAL(
     <div class="tm"><label>RSSI</label><b id="tmRssi">---</b></div>
     <div class="tm"><label>SNR</label><b id="tmSnr">---</b></div>
     <div class="tm"><label>LINK Q</label><b id="tmQ">---</b></div>
+    <div class="tm"><label>CRYPTO</label><b id="tmSec">---</b></div>
     <div class="tm"><label>FREQ</label><b id="tmFreq">---</b></div>
     <div class="tm"><label>TX Q</label><b id="tmPend">-</b></div>
     <div class="tm"><label>UPTIME</label><b id="tmUp">--</b></div>
@@ -55,6 +56,7 @@ const char INDEX_HTML[] PROGMEM = R"RAWLITERAL(
   </div>
 
   <div class="banner hidden" id="banner"></div>
+  <button class="sec-banner hidden" id="secBanner"></button>
 
   <!-- ============================================================ chat -->
   <main id="chat" aria-live="polite">
@@ -117,6 +119,14 @@ const char INDEX_HTML[] PROGMEM = R"RAWLITERAL(
         <dt>UPTIME</dt><dd id="kvUptime">--</dd>
         <dt>FIRMWARE</dt><dd id="kvFw">--</dd>
       </dl>
+      <div class="section-label">SECURITY</div>
+      <dl class="kv">
+        <dt>RADIO LINK</dt><dd id="kvCipher">--</dd>
+        <dt>NETWORK KEY</dt><dd id="kvKey">--</dd>
+        <dt>WI-FI</dt><dd id="kvWifi">--</dd>
+        <dt>REJECTED FRAMES</dt><dd id="kvRejected">--</dd>
+      </dl>
+      <p class="hint">Rejected frames are radio packets that failed authentication: forged, tampered with, replayed, or sent with a different key.</p>
     </div>
   </div>
 
@@ -143,6 +153,16 @@ const char INDEX_HTML[] PROGMEM = R"RAWLITERAL(
           <label class="field" id="chField"><span>RF CHANNEL</span><select id="sCh"></select></label>
         </div>
         <p class="hint">Both nodes need the same network ID and channel, with their addresses swapped (1 ↔ 2).</p>
+
+        <div class="section-label">RADIO ENCRYPTION</div>
+        <label class="field"><span>NETWORK KEY (SHARED SECRET)</span>
+          <div class="keyrow">
+            <input id="sKey" type="password" minlength="8" maxlength="64" placeholder="Unchanged" autocomplete="off" spellcheck="false">
+            <button type="button" class="btn ghost small" id="keyShow">SHOW</button>
+            <button type="button" class="btn ghost small" id="keyGen">GENERATE</button>
+          </div>
+        </label>
+        <p class="hint">Must be identical on both nodes. Without it nobody can read, fake or replay your messages. Generate one here, then type the same key on the other node.</p>
 
         <div class="section-label">WI-FI HOTSPOT</div>
         <label class="field"><span>SSID</span><input id="sSsid" maxlength="32" required></label>
@@ -546,6 +566,20 @@ svg .fill { fill: currentColor; }
 }
 .loading .brand { margin: 14px 0 -8px; }
 
+/* ---------------------------------------------------------------- security */
+.sec-banner {
+  display: block; width: 100%; text-align: left; border: 0; cursor: pointer;
+  padding: 7px 12px; font: 700 12.5px var(--mono); letter-spacing: .03em; color: var(--ink);
+  background: repeating-linear-gradient(135deg, var(--hold) 0 14px, #d6b23a 14px 28px);
+}
+.keyrow { display: flex; gap: 6px; }
+.keyrow input { flex: 1; min-width: 0; }
+.btn.small { padding: 8px 10px; font-size: 11.5px; letter-spacing: .05em; }
+.kv dd.warn { color: var(--hold); }
+.keyrow { flex-wrap: wrap; }
+.keyrow input { flex: 1 1 100%; }
+.keyrow .btn { flex: 1; }
+
 )RAWLITERAL";
 
 const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
@@ -926,6 +960,8 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
     $("kvClients").textContent = s.clients;
     $("kvHeap").textContent = `${Math.round(s.heap / 1024)} KB`;
     $("kvUptime").textContent = fmtUptime(s.uptime);
+    $("kvRejected").textContent = s.rejected ?? 0;
+    $("kvRejected").className = s.rejected ? "warn" : "good";
 
     if (!!s.rt !== rt.running) rt.setRunning(!!s.rt, false);
   }
@@ -940,9 +976,30 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
     $("kvNet").textContent = i.node.net;
     $("kvSsid").textContent = i.node.ssid;
     $("kvFw").textContent = "Groundwave v" + i.fw;
+    renderSecurity();
     setTm("tmFreq", `${mhz} MHz`);
     $("chField").classList.toggle("hidden", i.transport !== "ESP-NOW");
   }
+
+  function renderSecurity() {
+    const sec = state.info?.sec;
+    if (!sec) return;
+    const weak = [];
+    if (sec.defaultKey) weak.push("default network key");
+    if (sec.wifi === "OPEN") weak.push("open Wi-Fi");
+    else if (sec.defaultPass) weak.push("default Wi-Fi password");
+    setTm("tmSec", sec.defaultKey ? "DEFAULT KEY" : "AES-256", sec.defaultKey ? "warn" : "good");
+    $("kvCipher").textContent = sec.cipher;
+    $("kvCipher").className = "good";
+    $("kvKey").textContent = sec.defaultKey ? "DEFAULT, CHANGE IT" : "CUSTOM";
+    $("kvKey").className = sec.defaultKey ? "warn" : "good";
+    $("kvWifi").textContent = sec.wifi === "OPEN" ? "OPEN, NO PASSWORD" : sec.wifi + (sec.defaultPass ? " · DEFAULT PASSWORD" : "");
+    $("kvWifi").className = sec.wifi === "OPEN" || sec.defaultPass ? "warn" : "good";
+    const b = $("secBanner");
+    b.classList.toggle("hidden", weak.length === 0);
+    b.textContent = `⚠ INSECURE: ${weak.join(" + ")}. Tap to fix in config.`;
+  }
+  $("secBanner").onclick = () => $("settingsBtn").click();
 
   setInterval(() => {
     const d = new Date();
@@ -1094,7 +1151,27 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
     $("sOpen").checked = !s.hasPass;
     $("sPass").disabled = !s.hasPass;
     $("sSound").checked = s.sound;
+    $("sKey").value = "";
+    $("sKey").type = "password";
+    $("keyShow").textContent = "SHOW";
+    $("sKey").placeholder = s.customKey ? "Unchanged (custom key set)" : "Default key in use: set one";
   }
+
+  $("keyShow").onclick = () => {
+    const k = $("sKey");
+    k.type = k.type === "password" ? "text" : "password";
+    $("keyShow").textContent = k.type === "password" ? "SHOW" : "HIDE";
+  };
+  $("keyGen").onclick = () => {
+    // 20 chars from an unambiguous alphabet (~100 bits), grouped for easy copying
+    const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const r = new Uint32Array(20);
+    crypto.getRandomValues(r);
+    const raw = [...r].map((x) => abc[x % abc.length]).join("");
+    $("sKey").value = raw.match(/.{1,5}/g).join("-");
+    $("sKey").type = "text";
+    $("keyShow").textContent = "HIDE";
+  };
 
   $("sOpen").onchange = (e) => { $("sPass").disabled = e.target.checked; };
 
@@ -1108,6 +1185,8 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
     e.preventDefault();
     const open = $("sOpen").checked;
     const pass = $("sPass").value;
+    const key = $("sKey").value.trim();
+    if (key && (key.length < 8 || key.length > 64)) return showSettingsError("Network key must be 8-64 characters");
     if (!open && pass && pass.length < 8) return showSettingsError("Passphrase needs at least 8 characters");
     if (!open && !pass && $("sPass").placeholder.startsWith("None")) {
       return showSettingsError("Enter a passphrase, or enable Open network");
@@ -1123,6 +1202,7 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
       pass: open ? "" : pass,
       openNetwork: open,
       sound: $("sSound").checked,
+      key,
     });
   };
 
