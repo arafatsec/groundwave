@@ -104,10 +104,12 @@ Compile-time options (pins, timing, limits) are in [`firmware/Groundwave/config.
 │   ├── test/                    Unit tests (run on the board)
 │   ├── tools/                   web_ui.h generator, UI preview with a simulated node
 │   └── platformio.ini
-├── docs/                        Architecture, protocol, LoRa design notes, datasheets
+├── docs/                        Architecture, security, protocol, LoRa design notes, datasheets
 ├── hardware/                    BOM, schematics, enclosure
 ├── tools/serial_passthrough/    Talk AT commands to a RYLR998 by hand
-└── .github/workflows/           CI: builds every firmware variant
+├── .github/workflows/           CI: builds every firmware variant
+├── CHANGELOG.md                 Release history
+└── CREDITS.md                   Thanks to SciCraft and the libraries Groundwave builds on
 ```
 
 ## Development
