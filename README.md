@@ -38,7 +38,7 @@ Each phone connects to its own ESP32's Wi-Fi hotspot and opens a chat page. The 
 | **ESP-NOW** (default) | 1 × ESP32 dev board | ~100–200 m |
 | **LoRa** | ESP32 + REYAX RYLR998 (868/915 MHz) or RYLR498 (490 MHz) + antenna | several km |
 
-Wiring diagram, pin map, parts list and power budget: [hardware/README.md](hardware/README.md).
+Wiring diagram, pin map, parts list and power budget: [hardware/README.md](hardware/README.md). Carrier PCB (Gerbers, schematic, BOM): [hardware/pcb/](hardware/pcb/README.md). 3D-printable enclosure: [hardware/enclosure/](hardware/enclosure/README.md).
 
 ## Quick start
 

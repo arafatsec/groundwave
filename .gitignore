@@ -22,3 +22,9 @@ Thumbs.db
 
 # Local secrets (never commit)
 credentials.local.txt
+
+# KiCad local state
+*-backups/
+*.kicad_prl
+fp-info-cache
+*.lck

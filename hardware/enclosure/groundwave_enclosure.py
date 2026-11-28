@@ -42,7 +42,7 @@ BOSS_POS = [(BOSS_IN + 3, BOSS_IN + 3), (OL - BOSS_IN - 3, BOSS_IN + 3),
 
 # inside layout (inside coordinates)
 ESP32 = dict(x=3, y=26, l=55, w=28.5, cradle_h=10.0)
-BATTERY = dict(x=60, y=2, l=78, w=42)
+BATTERY = dict(x=61.5, y=2, l=78, w=42)
 LORA = dict(x=64, y=55, l=28, w=16)
 CHARGER = dict(x=100, y=49, l=37, w=27)
 
@@ -54,7 +54,10 @@ LIGHT = dict(x=86.0, length=26.0, width=3.2)
 GRILLE = dict(x=OL - 33.0, radius=12.0, hole=1.3, pitch=2.7)
 
 # ports
-USB = dict(y=WALL + ESP32["y"] + ESP32["w"] / 2, z=FLOOR + ESP32["cradle_h"] + 3.4, w=12.0, h=6.5)
+# Groundwave Carrier v1 PCB (hardware/pcb): 60 x 74 mm on 5 mm standoffs, ESP32 DevKitC on sockets
+PCB_X0, PCB_Y0, PCB_STANDOFF = WALL + 0.5, WALL + 3.0, 5.0
+PCB_HOLES = [(56.0, 4.5), (56.0, 69.5), (28.0, 34.0)]       # PCB coordinates (generate_pcb.py H1-H3)
+USB = dict(y=PCB_Y0 + 37.0, z=FLOOR + PCB_STANDOFF + 1.6 + 8.5 + 3.1, w=12.0, h=7.0)
 GLAND = dict(y=WALL + 66, z=FLOOR + 14, d=12.6)
 SMA = dict(y=WALL + 63, z=FLOOR + 22, d=6.6)
 KEYHOLES = [(OL - 40.0, OW / 2 - 22.0), (OL - 40.0, OW / 2 + 22.0)]
@@ -148,11 +151,10 @@ def make_body():
     bosses = union([cyl(x, y, 0, BODY_H, BOSS_D) for x, y in BOSS_POS])
     screws = union([cyl(x, y, -0.1, BODY_H + 0.2, SCREW_D) + cyl(x, y, -0.1, CBORE_DEPTH + 0.1, CBORE_D) for x, y in BOSS_POS])
 
-    ex, ey, el, ew, ch = ESP32["x"], ESP32["y"], ESP32["l"], ESP32["w"], ESP32["cradle_h"]
-    cradle = union([cube(WALL + ex, WALL + ey - 1.5, FLOOR, 4, ew + 3, ch),
-                    cube(WALL + ex + el - 4, WALL + ey - 1.5, FLOOR, 4, ew + 3, ch),
-                    cube(WALL + ex + el - 0.2, WALL + ey - 1.5, FLOOR, 1.6, ew + 3, ch + 2.5)])
-    fences = fence(**{k: LORA[k] for k in "xylw"}) + fence(**{k: CHARGER[k] for k in "xylw"})
+    # PCB standoffs with M3 heat-set inserts (the LoRa module plugs into the PCB)
+    cradle = union([cyl(PCB_X0 + hx, PCB_Y0 + hy, 0, FLOOR + PCB_STANDOFF, 7.5) for hx, hy in PCB_HOLES])
+    standoff_holes = union([cyl(PCB_X0 + hx, PCB_Y0 + hy, FLOOR + PCB_STANDOFF - 5.0, 5.1, 4.2) for hx, hy in PCB_HOLES])
+    fences = fence(**{k: CHARGER[k] for k in "xylw"})
     bx, by, bl, bw = (BATTERY[k] for k in ("x", "y", "l", "w"))
     bat_ridge = cube(WALL + bx - 1.2, WALL + by + bw, FLOOR, bl + 2.4, 1.2, 2.0)
     bat_holes = union([cyl(WALL + bx + bl / 2 + dx, WALL + by + bw / 2, -0.1, FLOOR + 0.2, 3.4) +
@@ -173,7 +175,7 @@ def make_body():
     back_text = back_lettering(depth=0.6)
 
     body = shell + bosses + cradle + fences + bat_ridge
-    return body - screws - bat_holes - usb - gland - sma - keyholes - back_text
+    return body - screws - bat_holes - usb - gland - sma - keyholes - back_text - standoff_holes
 
 
 def back_lettering(depth, z0=-0.1):
@@ -365,7 +367,7 @@ def main():
     render(exploded, os.path.join(ren_dir, "exploded.png"), "Exploded view", "Body · TPU gasket · front cover · SOS cap",
            elev=26, azim=-58, margin=0.1)
     render([(body, charcoal)], os.path.join(ren_dir, "inside.png"), "Inside layout",
-           "ESP32 cradle · battery bay · LoRa and charger locators", elev=60, azim=-90, margin=0.12)
+           "Carrier PCB standoffs · battery bay · charger locator", elev=60, azim=-90, margin=0.12)
     print("renders written to", ren_dir)
 
 

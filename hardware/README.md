@@ -18,6 +18,7 @@ All signal pins avoid the ESP32 strapping pins (GPIO 0, 2, 5, 12, 15), so nothin
 | SOS button | GPIO32 | Push button to GND | Internal pull-up; hold 2 s to send SOS |
 | Factory reset | GPIO0 | On-board BOOT button | Hold 5 s while running |
 | GPS (reserved) | GPIO34 RX, GPIO33 TX | GPS module TX, RX | For location in SOS (roadmap) |
+| Battery monitor | GPIO35 | Battery + via 100 k / 100 k divider | On the carrier PCB (J8) |
 | Power in | 5V / VIN, GND | Charger + boost module 5 V output | |
 
 ## Status signals

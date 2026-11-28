@@ -1,0 +1,17 @@
+Reference,Value,Footprint,Qty
+J1,ESP32 DevKitC left,PinSocket_1x19_P2.54mm_Vertical,1
+J2,ESP32 DevKitC right,PinSocket_1x19_P2.54mm_Vertical,1
+U2,RYLR998 LoRa,PinSocket_1x05_P2.54mm_Vertical,1
+C1,470uF 10V,CP_Radial_D6.3mm_P2.50mm,1
+C2,100nF,C_Disc_D3.0mm_W1.6mm_P2.50mm,1
+D1,1N5819,D_DO-41_SOD81_P10.16mm_Horizontal,1
+R1,330,R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal,1
+R2,100,R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal,1
+R3 R4,100k,R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal,2
+J3,LED (WS2812),JST_PH_B3B-PH-K_1x03_P2.00mm_Vertical,1
+J4,Buzzer,JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical,1
+J5,SOS button,JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical,1
+J6,GPS,JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical,1
+J7,5V in (charger),JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical,1
+J8,Battery sense,JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical,1
+H1 H2 H3,M3,MountingHole_3.2mm_M3,3
