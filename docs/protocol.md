@@ -35,7 +35,7 @@ Nonce (12 B) = `from | to | boot | counter | 'G' 'W'`. Key = PBKDF2-HMAC-SHA256(
 | 2 | Ack | id of the Data being confirmed | – | – |
 | 3 | Hello | 0 | sender's display name (+ seen id) | – |
 | 4 | Ping | range-test sequence | – | Pong |
-| 5 | Pong | sequence from Ping | – | – |
+| 5 | Pong | sequence from Ping | `"<rssi>,<snr>"` as the replying node heard the Ping | – |
 | 6 | Typing | `1` typing, `0` stopped | – | – (refreshed every 1.5 s while typing; receiver clears it after 4 s) |
 | 7 | Seen | wire id of the newest incoming message shown on a phone | – | – |
 
@@ -75,8 +75,9 @@ Endpoint: `ws://192.168.4.1/ws`. Every frame is one JSON object with a `t` (type
 | `typing` | `on` (bool) | This phone's user is (not) typing. Send at most every 1.5 s |
 | `seen` | – | This phone is showing the chat; mark the newest incoming message as seen |
 | `clear` | – | Delete history on the node, cancelling undelivered messages |
-| `rt_start` | `interval` (ms) | Start the range test |
-| `rt_stop` | – | Stop the range test |
+| `rt_start` | `interval` (ms) | Start the two-way link test |
+| `rt_stop` | – | Stop the link test |
+| `sos` | – | Send an emergency alert (same as the SOS button) |
 | `get_settings` | – | Request the current settings |
 | `save_settings` | `name addr peer net ch ssid pass openNetwork sound key` | Validate, store, restart. An empty `pass` or `key` keeps the current value |
 | `reboot` | – | Restart the node |
@@ -90,7 +91,7 @@ Endpoint: `ws://192.168.4.1/ws`. Every frame is one JSON object with a `t` (type
 | `msg` | `m` (message), optional `ref` | A message was created or changed state |
 | `status` | `peer{online typing name ago rssi snr} uptime heap pending rt clients rejected` | Every 2 s and on peer change |
 | `cleared` | – | History was cleared |
-| `rt` | `ev` (`sent`/`result`/`timeout`) `seq rssi snr rtt` | Range-test events |
+| `rt` | `ev` (`sent`/`result`/`timeout`) `seq rssi snr rtt up_rssi up_snr` | Link-test events; `up_*` = how the peer heard our ping |
 | `settings` | `name addr peer net ch ssid hasPass sound customKey transport` | Reply to `get_settings` |
 | `settings_saved` | `ssid` | Settings stored, node restarts in 1.5 s |
 | `settings_error` | `msg` | Validation failed |
@@ -102,4 +103,4 @@ Endpoint: `ws://192.168.4.1/ws`. Every frame is one JSON object with a `t` (type
 { "id": 52359415, "out": true, "st": "delivered", "text": "Hi", "ts": 1795857515272, "rssi": -48, "snr": 40 }
 ```
 
-`st` is one of `queued`, `sending`, `delivered`, `seen`, `failed` or `received`. `ts` is epoch ms, or `0` if no phone has given the node the time yet. `rssi` and `snr` appear on incoming messages only.
+`st` is one of `queued`, `sending`, `delivered`, `seen`, `failed` or `received`. Text starting with `🆘 SOS` is an emergency alert; the UI and the receiving node's alarm treat it specially. `ts` is epoch ms, or `0` if no phone has given the node the time yet. `rssi` and `snr` appear on incoming messages only.

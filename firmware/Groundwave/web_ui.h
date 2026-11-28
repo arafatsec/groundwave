@@ -83,9 +83,10 @@ const char INDEX_HTML[] PROGMEM = R"RAWLITERAL(
 
   <!-- ============================================================ composer -->
   <footer class="composer">
+    <button id="sosBtn" class="sos-btn" aria-label="Send emergency SOS" title="Send emergency SOS">SOS</button>
     <div class="prompt">
       <span class="caret">&gt;</span>
-      <textarea id="msgInput" rows="1" placeholder="Compose transmission" maxlength="600" enterkeyhint="send" disabled></textarea>
+      <textarea id="msgInput" rows="1" placeholder="Type a message" maxlength="600" enterkeyhint="send" disabled></textarea>
       <div class="counter" id="counter"></div>
     </div>
     <button id="sendBtn" class="send-btn" aria-label="Transmit" disabled>
@@ -189,7 +190,7 @@ const char INDEX_HTML[] PROGMEM = R"RAWLITERAL(
   <div class="sheet hidden" id="rtSheet" role="dialog" aria-label="Signal scope">
     <div class="sheet-card">
       <div class="sheet-head"><h3><span class="tag">RF</span>SIGNAL SCOPE</h3><button class="icon-btn" data-close aria-label="Close">✕</button></div>
-      <p class="hint">Continuous ping to the remote node. Walk away and watch signal strength and packet loss.</p>
+      <p class="hint">Two-way link test: every reply reports how the other node heard you, so you see both directions. Walk away and watch the signal and packet loss.</p>
       <div class="rt-controls">
         <select id="rtInterval">
           <option value="500">PING / 0.5 s</option>
@@ -203,8 +204,8 @@ const char INDEX_HTML[] PROGMEM = R"RAWLITERAL(
         <div class="stat"><span id="rtSent">0</span><label>TX</label></div>
         <div class="stat"><span id="rtRecv">0</span><label>RX</label></div>
         <div class="stat"><span id="rtLoss">0%</span><label>LOSS</label></div>
-        <div class="stat"><span id="rtRssi">--</span><label>RSSI dBm</label></div>
-        <div class="stat"><span id="rtSnr">--</span><label>SNR dB</label></div>
+        <div class="stat"><span id="rtRssi">--</span><label>&#9660; THEM&#8594;YOU dBm</label></div>
+        <div class="stat"><span id="rtUp">--</span><label>&#9650; YOU&#8594;THEM dBm</label></div>
         <div class="stat"><span id="rtRtt">--</span><label>RTT ms</label></div>
       </div>
       <canvas id="rtChart" height="140"></canvas>
@@ -580,6 +581,18 @@ svg .fill { fill: currentColor; }
 .keyrow input { flex: 1 1 100%; }
 .keyrow .btn { flex: 1; }
 
+/* ---------------------------------------------------------------- emergency */
+.sos-btn {
+  height: 46px; min-width: 52px; flex: none; border: 1px solid var(--err);
+  background: transparent; color: var(--err); font: 800 13px var(--mono); letter-spacing: .08em;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+.sos-btn:active { background: var(--err); color: var(--ink); }
+.msg.sos { border-color: var(--err) !important; border-left-color: var(--err) !important; border-right-color: var(--err) !important;
+  background: repeating-linear-gradient(135deg, rgba(255, 85, 48, .12) 0 7px, transparent 7px 14px), var(--panel) !important; }
+.msg.sos .hdr { color: var(--err) !important; }
+.msg.sos .body { font-weight: 700; }
+
 )RAWLITERAL";
 
 const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
@@ -698,11 +711,12 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
 
   function buildBubble(m, animate) {
     const div = document.createElement("div");
-    div.className = `msg ${m.out ? "mine" : "theirs"} ${m.st}` + (animate ? " new" : "");
+    const sos = m.text.startsWith(SOS_MARKER);
+    div.className = `msg ${m.out ? "mine" : "theirs"} ${m.st}` + (sos ? " sos" : "") + (animate ? " new" : "");
     div.dataset.key = m.key;
     const hdr = m.out
-      ? `<span>▲ UPLINK</span><span>${escapeHtml(myName())}</span>`
-      : `<span>▼ DOWNLINK</span><span>${escapeHtml(peerName())}</span>`;
+      ? `<span>${sos ? "▲ EMERGENCY SENT" : "▲ UPLINK"}</span><span>${escapeHtml(myName())}</span>`
+      : `<span>${sos ? "▼ EMERGENCY" : "▼ DOWNLINK"}</span><span>${escapeHtml(peerName())}</span>`;
     const meta = m.out
       ? `${statusHtml(m)}<span>${fmtTime(m.ts)}</span>`
       : `<span>${fmtTime(m.ts)}</span>` + (m.rssi ? `<span>${m.rssi} dBm</span>` : "") + (m.snr ? `<span>SNR ${m.snr}</span>` : "");
@@ -758,6 +772,7 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
   $("newPill").onclick = () => scrollToBottom(true);
 
   const normalize = (m) => ({ ...m, key: "m" + m.id });
+  const SOS_MARKER = "\u{1F198} SOS";
 
   function upsertMessage(raw, ref) {
     const m = normalize(raw);
@@ -886,6 +901,13 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
   }
   document.addEventListener("visibilitychange", reportSeen);
   window.addEventListener("focus", reportSeen);
+
+  $("sosBtn").onclick = () => {
+    if (!state.connected) return;
+    if (!confirm(`Send an EMERGENCY SOS alert to ${peerName()}?`)) return;
+    send({ t: "sos" });
+    toast("SOS sent");
+  };
 
   sendBtn.onclick = sendMessage;
   input.addEventListener("input", () => { updateComposer(); signalTyping(); });
@@ -1016,7 +1038,7 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
   function setConnected(on) {
     state.connected = on;
     input.disabled = !on;
-    input.placeholder = on ? "Compose transmission" : "No uplink to local node";
+    input.placeholder = on ? "Type a message" : "No uplink to node";
     updateComposer();
     renderHeader();
   }
@@ -1221,7 +1243,7 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
       this.running = on;
       if (on && reset) {
         this.sent = 0; this.recv = 0; this.lost = 0; this.points = []; this.log.innerHTML = "";
-        ["rtRssi", "rtSnr", "rtRtt"].forEach((id) => { $(id).textContent = "--"; });
+        ["rtRssi", "rtUp", "rtRtt"].forEach((id) => { $(id).textContent = "--"; });
       }
       this.btn.textContent = on ? "DISENGAGE" : "ENGAGE";
       this.btn.classList.toggle("stop", on);
@@ -1248,9 +1270,9 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
         this.recv++;
         this.points.push(m.rssi);
         $("rtRssi").textContent = m.rssi;
-        $("rtSnr").textContent = m.snr;
+        $("rtUp").textContent = m.up_rssi ?? "--";
         $("rtRtt").textContent = m.rtt;
-        this.line(`${t}  PONG #${String(m.seq).padStart(4, "0")}  ${m.rssi} dBm  SNR ${m.snr}  RTT ${m.rtt} ms`, "ok");
+        this.line(`${t}  #${String(m.seq).padStart(4, "0")}  \u25BC ${m.rssi} dBm  \u25B2 ${m.up_rssi ?? "--"} dBm  RTT ${m.rtt} ms`, "ok");
       } else if (m.ev === "timeout") {
         this.lost++;
         this.points.push(null);

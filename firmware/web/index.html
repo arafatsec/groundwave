@@ -78,9 +78,10 @@
 
   <!-- ============================================================ composer -->
   <footer class="composer">
+    <button id="sosBtn" class="sos-btn" aria-label="Send emergency SOS" title="Send emergency SOS">SOS</button>
     <div class="prompt">
       <span class="caret">&gt;</span>
-      <textarea id="msgInput" rows="1" placeholder="Compose transmission" maxlength="600" enterkeyhint="send" disabled></textarea>
+      <textarea id="msgInput" rows="1" placeholder="Type a message" maxlength="600" enterkeyhint="send" disabled></textarea>
       <div class="counter" id="counter"></div>
     </div>
     <button id="sendBtn" class="send-btn" aria-label="Transmit" disabled>
@@ -184,7 +185,7 @@
   <div class="sheet hidden" id="rtSheet" role="dialog" aria-label="Signal scope">
     <div class="sheet-card">
       <div class="sheet-head"><h3><span class="tag">RF</span>SIGNAL SCOPE</h3><button class="icon-btn" data-close aria-label="Close">✕</button></div>
-      <p class="hint">Continuous ping to the remote node. Walk away and watch signal strength and packet loss.</p>
+      <p class="hint">Two-way link test: every reply reports how the other node heard you, so you see both directions. Walk away and watch the signal and packet loss.</p>
       <div class="rt-controls">
         <select id="rtInterval">
           <option value="500">PING / 0.5 s</option>
@@ -198,8 +199,8 @@
         <div class="stat"><span id="rtSent">0</span><label>TX</label></div>
         <div class="stat"><span id="rtRecv">0</span><label>RX</label></div>
         <div class="stat"><span id="rtLoss">0%</span><label>LOSS</label></div>
-        <div class="stat"><span id="rtRssi">--</span><label>RSSI dBm</label></div>
-        <div class="stat"><span id="rtSnr">--</span><label>SNR dB</label></div>
+        <div class="stat"><span id="rtRssi">--</span><label>&#9660; THEM&#8594;YOU dBm</label></div>
+        <div class="stat"><span id="rtUp">--</span><label>&#9650; YOU&#8594;THEM dBm</label></div>
         <div class="stat"><span id="rtRtt">--</span><label>RTT ms</label></div>
       </div>
       <canvas id="rtChart" height="140"></canvas>

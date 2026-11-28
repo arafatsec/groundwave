@@ -14,7 +14,7 @@
 //   messenger.*         outbox, ACKs, store-and-forward, history, range test
 //   web.*               Wi-Fi AP, captive DNS, HTTP + WebSocket API
 //   console.*           USB serial chat and commands
-//   indicator.*         optional RGB LED + buzzer
+//   indicator.*         status signals: WS2812 LED + passive buzzer patterns
 //
 // Based on the original LoRa web terminal by SciCraft.
 
@@ -27,6 +27,8 @@
 #include "web.h"
 
 static uint32_t bootBtnDownAt = 0;
+static uint32_t sosBtnDownAt = 0;
+static bool sosFired = false;
 
 static void onMessage(const ChatMessage& m) {
   webOnMessage(m);
@@ -45,7 +47,7 @@ static void serviceBootButton() {
     if (millis() - bootBtnDownAt > 5000) {
       Serial.println("[CFG] BOOT held 5 s: factory reset");
       settingsFactoryReset();
-      indicatorFlash(LedColor::Red, 1000, true);
+      indicatorSignal(Signal::FactoryReset);
       webScheduleRestart(1000);
       bootBtnDownAt = 0;
     }
@@ -54,11 +56,27 @@ static void serviceBootButton() {
   }
 }
 
+// Hold the SOS button for SOS_HOLD_MS to send an emergency alert (once per press).
+static void serviceSosButton() {
+  if (digitalRead(PIN_SOS_BTN) == LOW) {
+    if (!sosBtnDownAt) sosBtnDownAt = millis();
+    if (!sosFired && millis() - sosBtnDownAt >= SOS_HOLD_MS) {
+      sosFired = true;
+      Serial.println("[SOS] Button held: sending emergency alert");
+      messengerSendSos();
+    }
+  } else {
+    sosBtnDownAt = 0;
+    sosFired = false;
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   delay(200);
   Serial.printf("\n[BOOT] Groundwave v%s\n", FW_VERSION);
   pinMode(PIN_BOOT_BTN, INPUT_PULLUP);
+  pinMode(PIN_SOS_BTN, INPUT_PULLUP);
 
   settingsLoad();
   Serial.printf("[BOOT] %s (addr %u) <-> addr %u, network %u\n", settings.nodeName.c_str(), settings.nodeAddr,
@@ -85,4 +103,5 @@ void loop() {
   consoleLoop();
   indicatorLoop();
   serviceBootButton();
+  serviceSosButton();
 }

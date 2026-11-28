@@ -44,10 +44,14 @@ struct PeerInfo {
 
 enum class RangeEvent : uint8_t { Sent, Result, Timeout };
 
+// Messages starting with this marker are emergency alerts (SOS button).
+constexpr const char* kSosMarker = "\xF0\x9F\x86\x98 SOS";
+
 struct MessengerEvents {
   void (*onMessage)(const ChatMessage& m) = nullptr;   // created or state changed
   void (*onPeer)() = nullptr;                          // online/offline or name change
-  void (*onRange)(RangeEvent ev, uint32_t seq, int rssi, int snr, uint32_t rttMs) = nullptr;
+  // Link test: rssi/snr = how we heard the reply; upRssi/upSnr = how the peer heard our ping.
+  void (*onRange)(RangeEvent ev, uint32_t seq, int rssi, int snr, uint32_t rttMs, int upRssi, int upSnr) = nullptr;
   void (*onCleared)() = nullptr;
 };
 
@@ -58,6 +62,7 @@ void messengerLoop();
 uint32_t messengerSend(const String& text, String& error);
 bool     messengerRetry(uint32_t id);
 void     messengerSetTyping(bool typing);   // local user is (not) typing
+uint32_t messengerSendSos();                // emergency alert, e.g. from the SOS button
 void     messengerMarkSeen();               // a phone is showing the chat: tell the peer
 void     messengerClearHistory();
 

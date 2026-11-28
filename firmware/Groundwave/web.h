@@ -9,7 +9,7 @@ void webLoop();
 // Messenger event fan-out
 void webOnMessage(const ChatMessage& m);
 void webOnPeer();
-void webOnRange(RangeEvent ev, uint32_t seq, int rssi, int snr, uint32_t rttMs);
+void webOnRange(RangeEvent ev, uint32_t seq, int rssi, int snr, uint32_t rttMs, int upRssi, int upSnr);
 void webOnCleared();
 
 void webScheduleRestart(uint32_t delayMs);

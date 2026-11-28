@@ -347,3 +347,15 @@ svg .fill { fill: currentColor; }
 .keyrow { flex-wrap: wrap; }
 .keyrow input { flex: 1 1 100%; }
 .keyrow .btn { flex: 1; }
+
+/* ---------------------------------------------------------------- emergency */
+.sos-btn {
+  height: 46px; min-width: 52px; flex: none; border: 1px solid var(--err);
+  background: transparent; color: var(--err); font: 800 13px var(--mono); letter-spacing: .08em;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+.sos-btn:active { background: var(--err); color: var(--ink); }
+.msg.sos { border-color: var(--err) !important; border-left-color: var(--err) !important; border-right-color: var(--err) !important;
+  background: repeating-linear-gradient(135deg, rgba(255, 85, 48, .12) 0 7px, transparent 7px 14px), var(--panel) !important; }
+.msg.sos .hdr { color: var(--err) !important; }
+.msg.sos .body { font-weight: 700; }

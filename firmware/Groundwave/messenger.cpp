@@ -176,7 +176,7 @@ void onPacket(const gw::Packet& p, int rssi, int snr) {
         m.state = MsgState::Delivered;
         inflight = -1;
         emit(m);
-        indicatorFlash(LedColor::Blue, 200, false);
+        indicatorSignal(Signal::Delivered);
       }
       break;
 
@@ -195,19 +195,27 @@ void onPacket(const gw::Packet& p, int rssi, int snr) {
       m.rssi = rssi;
       m.snr = snr;
       emit(m);
-      indicatorFlash(LedColor::Green, 700, true);
+      indicatorSignal(m.text.startsWith(kSosMarker) ? Signal::SosIn : Signal::MessageIn);
       break;
     }
 
-    case gw::PacketType::Ping:
-      send(gw::PacketType::Pong, p.from, p.id);
+    case gw::PacketType::Ping: {
+      // Reply with how we heard the ping, so the sender sees both directions.
+      String heard = String(rssi) + "," + String(snr);
+      send(gw::PacketType::Pong, p.from, p.id, heard);
       break;
+    }
 
     case gw::PacketType::Pong:
       if (rtActive && rtAwaiting && p.id == (uint16_t)rtSeq) {
         rtAwaiting = false;
-        if (events.onRange) events.onRange(RangeEvent::Result, rtSeq, rssi, snr, millis() - rtSentAt);
-        indicatorFlash(LedColor::Green, 120, false);
+        String heard;
+        for (size_t i = 0; i < p.len && i < 16; i++) heard += (char)p.payload[i];
+        int comma = heard.indexOf(',');
+        int upRssi = comma > 0 ? heard.substring(0, comma).toInt() : 0;
+        int upSnr = comma > 0 ? heard.substring(comma + 1).toInt() : 0;
+        if (events.onRange) events.onRange(RangeEvent::Result, rtSeq, rssi, snr, millis() - rtSentAt, upRssi, upSnr);
+        indicatorSignal(Signal::LinkTestOk);
       }
       break;
   }
@@ -245,7 +253,7 @@ void serviceOutbox() {
     if (uptimeMs() - m.createdMs > MESSAGE_EXPIRY_MS) {
       m.state = MsgState::Failed;
       emit(m);
-      indicatorFlash(LedColor::Red, 500, true);
+      indicatorSignal(Signal::Failed);
       continue;
     }
     if (m.waitRetry && (int32_t)(now - m.nextTryAt) < 0) continue;
@@ -264,15 +272,15 @@ void serviceRangeTest() {
   uint32_t now = millis();
   if (rtAwaiting && now - rtSentAt > RT_TIMEOUT_MS) {
     rtAwaiting = false;
-    if (events.onRange) events.onRange(RangeEvent::Timeout, rtSeq, 0, 0, 0);
-    indicatorFlash(LedColor::Red, 200, false);
+    if (events.onRange) events.onRange(RangeEvent::Timeout, rtSeq, 0, 0, 0, 0, 0);
+    indicatorSignal(Signal::LinkTestLost);
   }
   if (!rtAwaiting && now - rtSentAt >= rtInterval) {
     rtSeq++;
     rtAwaiting = true;
     rtSentAt = now;
     send(gw::PacketType::Ping, settings.peerAddr, (uint16_t)rtSeq);
-    if (events.onRange) events.onRange(RangeEvent::Sent, rtSeq, 0, 0, 0);
+    if (events.onRange) events.onRange(RangeEvent::Sent, rtSeq, 0, 0, 0, 0, 0);
   }
 }
 
@@ -360,6 +368,14 @@ bool messengerRetry(uint32_t id) {
     return true;
   }
   return false;
+}
+
+uint32_t messengerSendSos() {
+  String err;
+  String text = String(kSosMarker) + ": " + settings.nodeName + " pressed the emergency button";
+  uint32_t id = messengerSend(text, err);
+  if (id) indicatorSignal(Signal::SosSent);
+  return id;
 }
 
 void messengerSetTyping(bool typing) {

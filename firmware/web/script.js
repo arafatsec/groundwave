@@ -113,11 +113,12 @@
 
   function buildBubble(m, animate) {
     const div = document.createElement("div");
-    div.className = `msg ${m.out ? "mine" : "theirs"} ${m.st}` + (animate ? " new" : "");
+    const sos = m.text.startsWith(SOS_MARKER);
+    div.className = `msg ${m.out ? "mine" : "theirs"} ${m.st}` + (sos ? " sos" : "") + (animate ? " new" : "");
     div.dataset.key = m.key;
     const hdr = m.out
-      ? `<span>▲ UPLINK</span><span>${escapeHtml(myName())}</span>`
-      : `<span>▼ DOWNLINK</span><span>${escapeHtml(peerName())}</span>`;
+      ? `<span>${sos ? "▲ EMERGENCY SENT" : "▲ UPLINK"}</span><span>${escapeHtml(myName())}</span>`
+      : `<span>${sos ? "▼ EMERGENCY" : "▼ DOWNLINK"}</span><span>${escapeHtml(peerName())}</span>`;
     const meta = m.out
       ? `${statusHtml(m)}<span>${fmtTime(m.ts)}</span>`
       : `<span>${fmtTime(m.ts)}</span>` + (m.rssi ? `<span>${m.rssi} dBm</span>` : "") + (m.snr ? `<span>SNR ${m.snr}</span>` : "");
@@ -173,6 +174,7 @@
   $("newPill").onclick = () => scrollToBottom(true);
 
   const normalize = (m) => ({ ...m, key: "m" + m.id });
+  const SOS_MARKER = "\u{1F198} SOS";
 
   function upsertMessage(raw, ref) {
     const m = normalize(raw);
@@ -301,6 +303,13 @@
   }
   document.addEventListener("visibilitychange", reportSeen);
   window.addEventListener("focus", reportSeen);
+
+  $("sosBtn").onclick = () => {
+    if (!state.connected) return;
+    if (!confirm(`Send an EMERGENCY SOS alert to ${peerName()}?`)) return;
+    send({ t: "sos" });
+    toast("SOS sent");
+  };
 
   sendBtn.onclick = sendMessage;
   input.addEventListener("input", () => { updateComposer(); signalTyping(); });
@@ -431,7 +440,7 @@
   function setConnected(on) {
     state.connected = on;
     input.disabled = !on;
-    input.placeholder = on ? "Compose transmission" : "No uplink to local node";
+    input.placeholder = on ? "Type a message" : "No uplink to node";
     updateComposer();
     renderHeader();
   }
@@ -636,7 +645,7 @@
       this.running = on;
       if (on && reset) {
         this.sent = 0; this.recv = 0; this.lost = 0; this.points = []; this.log.innerHTML = "";
-        ["rtRssi", "rtSnr", "rtRtt"].forEach((id) => { $(id).textContent = "--"; });
+        ["rtRssi", "rtUp", "rtRtt"].forEach((id) => { $(id).textContent = "--"; });
       }
       this.btn.textContent = on ? "DISENGAGE" : "ENGAGE";
       this.btn.classList.toggle("stop", on);
@@ -663,9 +672,9 @@
         this.recv++;
         this.points.push(m.rssi);
         $("rtRssi").textContent = m.rssi;
-        $("rtSnr").textContent = m.snr;
+        $("rtUp").textContent = m.up_rssi ?? "--";
         $("rtRtt").textContent = m.rtt;
-        this.line(`${t}  PONG #${String(m.seq).padStart(4, "0")}  ${m.rssi} dBm  SNR ${m.snr}  RTT ${m.rtt} ms`, "ok");
+        this.line(`${t}  #${String(m.seq).padStart(4, "0")}  \u25BC ${m.rssi} dBm  \u25B2 ${m.up_rssi ?? "--"} dBm  RTT ${m.rtt} ms`, "ok");
       } else if (m.ev === "timeout") {
         this.lost++;
         this.points.push(null);

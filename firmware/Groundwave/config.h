@@ -3,7 +3,7 @@
 // factory defaults and hardware constants.
 #pragma once
 
-#define FW_VERSION "2.4.0"
+#define FW_VERSION "2.5.0"
 #define PRODUCT_NAME "Groundwave"
 
 // ---------------------------------------------------------------- radio
@@ -27,16 +27,20 @@
 #define DEFAULT_NET_KEY     "groundwave-default-key"  // shared radio secret; UI warns until changed
 
 // ---------------------------------------------------------------- pins
-#define PIN_LORA_RX   17   // ESP32 RX2 <- RYLR998 TXD
-#define PIN_LORA_TX   16   // ESP32 TX2 -> RYLR998 RXD
-#define LORA_BAUD     115200
-#define LORA_BAND_HZ  915000000UL  // 915 MHz RYLR998, 490 MHz RYLR498
+// Groundwave Node hardware (see hardware/README.md). All pins avoid the ESP32
+// strapping pins, so nothing attached can stop the board from booting.
+#define PIN_LORA_RX     16   // UART2 RX  <- LoRa module TXD
+#define PIN_LORA_TX     17   // UART2 TX  -> LoRa module RXD
+#define LORA_BAUD       115200
+#define LORA_BAND_HZ    867000000UL  // Bangladesh allows 866-868 MHz (RYLR998) and 433 MHz
 
-#define PIN_LED_R     23   // optional common-anode RGB LED (active LOW)
-#define PIN_LED_G     22
-#define PIN_LED_B     21
-#define PIN_BUZZER    33   // optional active buzzer
-#define PIN_BOOT_BTN  0    // hold 5 s at runtime -> factory reset
+#define HAS_STATUS_LED  1
+#define PIN_STATUS_LED  27   // WS2812 / SK6812 data in (one addressable RGB LED)
+#define HAS_BUZZER      1
+#define PIN_BUZZER      25   // passive piezo, driven with tones
+#define PIN_SOS_BTN     32   // momentary button to GND; hold 2 s to send SOS
+#define PIN_BOOT_BTN    0    // on-board BOOT; hold 5 s at runtime -> factory reset
+// Reserved for the GPS module (roadmap): UART1 RX = GPIO34 (input-only), TX = GPIO33
 
 // ---------------------------------------------------------------- limits
 #if TRANSPORT == TRANSPORT_LORA
@@ -70,4 +74,5 @@
 #endif
 #define MESSAGE_EXPIRY_MS  (30UL * 60UL * 1000UL)  // give up on undelivered after 30 min
 #define RT_TIMEOUT_MS      3000
+#define SOS_HOLD_MS        2000
 #define STATUS_INTERVAL_MS 2000

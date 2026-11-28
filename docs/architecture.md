@@ -28,10 +28,10 @@ All code runs on the Arduino `loop()` task, except the two callbacks noted below
 | `transport.h` | Radio interface: `begin / poll / send` of opaque encrypted frames |
 | `transport_espnow.cpp` | ESP-NOW broadcast. The receive callback (Wi-Fi task) pushes frames into a FreeRTOS queue |
 | `transport_lora.cpp` | RYLR998 AT driver. A command queue respects the module's one-`AT+SEND`-at-a-time rule |
-| `messenger.*` | Outbox, ACK/retry, store-and-forward, history ring, peer presence, range test |
+| `messenger.*` | Outbox, ACK/retry, store-and-forward, history ring, peer presence, two-way link test, SOS |
 | `web.*` | Soft-AP, captive DNS, HTTP routes, WebSocket API. WebSocket callbacks (AsyncTCP task) push into a mutex-guarded inbox, processed by `webLoop()` |
 | `console.*` | USB serial chat and commands |
-| `indicator.*` | Non-blocking RGB LED and buzzer |
+| `indicator.*` | Event-based status signals: WS2812 LED colour + passive-buzzer tone patterns, prioritised so an SOS alarm is never interrupted |
 
 ```
            ┌──────────── loop() ────────────┐

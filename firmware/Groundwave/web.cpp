@@ -179,6 +179,9 @@ void handleCommand(const Command& cmd) {
   } else if (!strcmp(t, "typing")) {
     messengerSetTyping(doc["on"] | true);
 
+  } else if (!strcmp(t, "sos")) {
+    messengerSendSos();
+
   } else if (!strcmp(t, "seen")) {
     messengerMarkSeen();
 
@@ -326,7 +329,7 @@ void webOnMessage(const ChatMessage& m) {
 
 void webOnPeer() { sendStatus(nullptr); }
 
-void webOnRange(RangeEvent ev, uint32_t seq, int rssi, int snr, uint32_t rttMs) {
+void webOnRange(RangeEvent ev, uint32_t seq, int rssi, int snr, uint32_t rttMs, int upRssi, int upSnr) {
   StaticJsonDocument<192> d;
   d["t"] = "rt";
   d["ev"] = ev == RangeEvent::Sent ? "sent" : ev == RangeEvent::Result ? "result" : "timeout";
@@ -335,6 +338,8 @@ void webOnRange(RangeEvent ev, uint32_t seq, int rssi, int snr, uint32_t rttMs) 
     d["rssi"] = rssi;
     d["snr"] = snr;
     d["rtt"] = rttMs;
+    d["up_rssi"] = upRssi;
+    d["up_snr"] = upSnr;
   }
   sendTo(nullptr, d);
 }

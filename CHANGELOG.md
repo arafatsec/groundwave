@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.5.0 (2026-11-28)
+
+### Added
+- **Groundwave Node v1 hardware design**: original wiring diagram, pin map clear of ESP32 strapping
+  pins, parts list, power budget and build notes ([hardware/README.md](hardware/README.md)).
+- **SOS**: hold the node's button 2 s, tap SOS in the app, or `/sos`; the other node sounds an alarm
+  and the message shows as an emergency.
+- **Two-way link test**: each reply carries how the peer heard the ping, so both directions are shown.
+- **Status signals**: one WS2812 RGB LED + passive buzzer with a distinct, prioritised pattern per event.
+- `/at <cmd>` console command for LoRa modules; [docs/lora.md](docs/lora.md) setup guide.
+
+### Changed
+- LoRa default band 867 MHz (Bangladesh 866–868 MHz) instead of 915 MHz.
+- New pin map: LoRa UART2 on GPIO16/17, LED GPIO27, buzzer GPIO25, SOS GPIO32.
+
+### Removed
+- SciCraft's schematics, design write-up and serial test sketch, and the copied REYAX datasheet.
+  Groundwave's firmware, hardware and docs are now entirely its own; SciCraft is thanked in CREDITS.md.
+
 ## 2.4.0 (2026-11-28)
 
 ### Security

@@ -73,10 +73,12 @@ void handleLine(String l) {
   if (l.startsWith("+RCV=")) {
     parseRcv(l.substring(5));
   } else if (l.startsWith("+OK") || l.startsWith("+ERR")) {
-    if (l.startsWith("+ERR")) Serial.printf("[RADIO] LoRa module error %s\n", l.c_str());
+    Serial.printf("[LORA] %s\n", l.c_str());
     busy = false;
   } else if (l.startsWith("+READY")) {
     Serial.println("[RADIO] LoRa module ready");
+  } else {
+    Serial.printf("[LORA] %s\n", l.c_str());  // replies to /at commands (+ADDRESS=, +BAND=, ...)
   }
 }
 
@@ -122,6 +124,8 @@ bool transportSend(const uint8_t* frame, size_t len, uint8_t to) {
   int addr = to == gw::kBroadcast ? 0 : to;  // RYLR998 address 0 = broadcast
   return enqueue("AT+SEND=" + String(addr) + "," + String(n) + "," + String(b64));
 }
+
+bool transportRawCommand(const String& cmd) { return enqueue(cmd); }
 
 const char* transportName() { return "LoRa"; }
 

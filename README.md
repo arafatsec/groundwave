@@ -8,9 +8,9 @@ Each phone connects to its own ESP32's Wi-Fi hotspot and opens a chat page. The 
  Phone A ──Wi-Fi──▶ ESP32 node 1  ◀── ESP-NOW / LoRa radio ──▶  ESP32 node 2 ◀──Wi-Fi── Phone B
 ```
 
-![Firmware build](https://img.shields.io/badge/firmware-v2.4.0-ffad1f) ![Platform](https://img.shields.io/badge/platform-ESP32-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey) [![Build](https://github.com/arafatsec/groundwave/actions/workflows/firmware.yml/badge.svg)](https://github.com/arafatsec/groundwave/actions/workflows/firmware.yml)
+![Firmware build](https://img.shields.io/badge/firmware-v2.5.0-ffad1f) ![Platform](https://img.shields.io/badge/platform-ESP32-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey) [![Build](https://github.com/arafatsec/groundwave/actions/workflows/firmware.yml/badge.svg)](https://github.com/arafatsec/groundwave/actions/workflows/firmware.yml)
 
-> 🙏 **Thanks to [SciCraft](https://github.com/SciCraft9)**, whose open-source [Offline_Messenger](https://github.com/SciCraft9/Offline_Messenger) was the starting point for this project. Groundwave's firmware has since been rewritten from scratch. See [CREDITS.md](CREDITS.md).
+> 🙏 **Thanks to [SciCraft](https://github.com/SciCraft9)**, whose open-source [Offline_Messenger](https://github.com/SciCraft9/Offline_Messenger) was the starting point for this project. Groundwave's firmware and hardware have since been redesigned from scratch. See [CREDITS.md](CREDITS.md).
 
 ---
 
@@ -25,10 +25,11 @@ Each phone connects to its own ESP32's Wi-Fi hotspot and opens a chat page. The 
 - **Shared history.** The node keeps the last 60 messages, so reloading the page or connecting a second phone shows the full chat, including messages that arrived while no phone was connected.
 - **Live presence.** Online/offline status, signal strength bars, and the other node's display name.
 - **Settings in the browser.** Display name, addresses, network ID, radio channel, Wi-Fi name and password, and buzzer. Stored on the board, so **one firmware works for both nodes**.
-- **Range test.** Continuous ping with RSSI, SNR, round-trip time, packet loss and a live graph.
+- **SOS button.** Hold the node's button (or tap SOS in the app) to send an emergency alert that sounds an alarm on the other node.
+- **Two-way link test.** Every reply reports how the other node heard you, so you see signal in both directions, plus round-trip time, packet loss and a live graph.
 - **Ground-station UI.** Telemetry strip, uplink/downlink log, signal scope. Large, readable type; works offline and opens automatically when you join the Wi-Fi.
 - **USB serial console.** Chat and run commands from a PC with no phone needed.
-- **Optional extras.** RGB status LED and buzzer.
+- **Status signals.** A single RGB LED and a buzzer report each event with its own light and tone pattern.
 
 ## Hardware
 
@@ -37,7 +38,7 @@ Each phone connects to its own ESP32's Wi-Fi hotspot and opens a chat page. The 
 | **ESP-NOW** (default) | 1 × ESP32 dev board | ~100–200 m |
 | **LoRa** | ESP32 + REYAX RYLR998 (868/915 MHz) or RYLR498 (490 MHz) + antenna | several km |
 
-Full parts list, pin map and schematics: [hardware/BOM.md](hardware/BOM.md).
+Wiring diagram, pin map, parts list and power budget: [hardware/README.md](hardware/README.md).
 
 ## Quick start
 
@@ -62,7 +63,7 @@ With LoRa modules fitted, use `lora_a` / `lora_b` instead. Arduino IDE users can
 
 ### 3. No phone? Use USB
 
-Open a serial monitor at **115200 baud** (`pio device monitor`) and type a message. Commands: `/status`, `/key <secret>`, `/wifi <password>`, `/typing`, `/seen`, `/name <name>`, `/reboot`, `/factory`, `/help`.
+Open a serial monitor at **115200 baud** (`pio device monitor`) and type a message. Commands: `/status`, `/sos`, `/at <cmd>`, `/key <secret>`, `/wifi <password>`, `/typing`, `/seen`, `/name <name>`, `/reboot`, `/factory`, `/help`.
 
 ## Configuration
 
@@ -98,15 +99,14 @@ Compile-time options (pins, timing, limits) are in [`firmware/Groundwave/config.
 │   │   ├── messenger.*            outbox, ACKs, store-and-forward, history
 │   │   ├── web.*                  Wi-Fi hotspot, HTTP and WebSocket API
 │   │   ├── console.*              USB serial console
-│   │   ├── indicator.*            RGB LED and buzzer
+│   │   ├── indicator.*            status LED and buzzer patterns
 │   │   └── web_ui.h               generated from web/; don't edit
 │   ├── web/                     Web UI source (HTML/CSS/JS)
 │   ├── test/                    Unit tests (run on the board)
 │   ├── tools/                   web_ui.h generator, UI preview with a simulated node
 │   └── platformio.ini
-├── docs/                        Architecture, security, protocol, LoRa design notes, datasheets
-├── hardware/                    BOM, schematics, enclosure
-├── tools/serial_passthrough/    Talk AT commands to a RYLR998 by hand
+├── docs/                        Architecture, security, protocol, LoRa setup
+├── hardware/                    Node design: wiring diagram, pin map, parts, power
 ├── .github/workflows/           CI: builds every firmware variant
 ├── CHANGELOG.md                 Release history
 └── CREDITS.md                   Thanks to SciCraft and the libraries Groundwave builds on
@@ -127,7 +127,8 @@ More detail:
 - [docs/architecture.md](docs/architecture.md): how the firmware is organised and how a message travels
 - [docs/security.md](docs/security.md): threat model and how each attack is stopped
 - [docs/protocol.md](docs/protocol.md): encrypted frame format and WebSocket API
-- [docs/lora-rylr998-design-notes.md](docs/lora-rylr998-design-notes.md): LoRa wiring, power and RF notes
+- [docs/lora.md](docs/lora.md): LoRa frequency rules, setup and AT commands
+- [hardware/README.md](hardware/README.md): Groundwave Node v1 hardware design
 
 ### Arduino IDE
 
@@ -146,7 +147,7 @@ More detail:
 | Phone keeps leaving the Wi-Fi | Android: tap **Use network as is** in the "no internet" prompt. Turn off "switch to mobile data automatically". |
 | Page won't open | Browse to `http://192.168.4.1` (plain http, not https). |
 | Forgot the Wi-Fi password | Hold BOOT for 5 s (factory reset), or `/factory` over USB. |
-| LoRa: nothing arrives | Check the RX/TX wiring (GPIO17 ← module TXD, GPIO16 → module RXD) and the antenna. Test the module with `tools/serial_passthrough`. |
+| LoRa: nothing arrives | Check the RX/TX wiring (GPIO17 ← module TXD, GPIO16 → module RXD) and the antenna. Check the module with `/at AT` in the USB console ([docs/lora.md](docs/lora.md)). |
 
 ## Limitations
 
@@ -163,6 +164,6 @@ Group chat with per-device keys for more than two nodes, a small OLED + keyboard
 
 Groundwave is designed and built by **Arafat Ul Islam** ([@arafatsec](https://github.com/arafatsec)).
 
-**Thanks to [SciCraft](https://github.com/SciCraft9)**, whose open-source [Offline_Messenger](https://github.com/SciCraft9/Offline_Messenger) was the starting point for this project. Groundwave's firmware has since been rewritten from scratch; the original LoRa schematics and design notes are included with credit. See [CREDITS.md](CREDITS.md).
+**Thanks to [SciCraft](https://github.com/SciCraft9)**, whose open-source [Offline_Messenger](https://github.com/SciCraft9/Offline_Messenger) was the starting point for this project. Groundwave's firmware and hardware have since been redesigned from scratch. See [CREDITS.md](CREDITS.md).
 
-Released under the [MIT License](LICENSE), keeping SciCraft's original copyright notice as that license requires.
+Released under the [MIT License](LICENSE).

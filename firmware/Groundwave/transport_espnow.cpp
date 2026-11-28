@@ -77,6 +77,8 @@ bool transportSend(const uint8_t* frame, size_t len, uint8_t) {
   return len > 0 && len <= gw::kMaxFrame && esp_now_send(kBroadcastMac, frame, len) == ESP_OK;
 }
 
+bool transportRawCommand(const String&) { return false; }
+
 const char* transportName() { return "ESP-NOW"; }
 
 uint32_t transportFrequencyHz() { return 2412000000UL + (settings.channel - 1) * 5000000UL; }

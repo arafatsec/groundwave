@@ -5,42 +5,17 @@
 Thanks to **[SciCraft](https://github.com/SciCraft9)** (Jeeved), whose open-source
 **[Offline_Messenger](https://github.com/SciCraft9/Offline_Messenger)** was the starting point for
 this project: an ESP32 + REYAX RYLR998 LoRa messenger with a browser interface served from the board.
-Groundwave's firmware has since been rewritten from scratch.
+Groundwave's firmware and hardware have since been redesigned from scratch.
 
 Thank you for documenting it so well and releasing it under an open license. Check out
 SciCraft's other projects on [GitHub](https://github.com/SciCraft9).
 
-### Material from SciCraft's project included here
+### History
 
-| In this repository | Origin |
-|---|---|
-| The concept: phone → own ESP32 hotspot → radio → other ESP32 → phone | SciCraft's Offline_Messenger |
-| LoRa hardware design, wiring, LED/buzzer feedback, range-test idea | SciCraft's Offline_Messenger |
-| [`hardware/schematics/schematic_diagrams.pdf`](hardware/schematics/schematic_diagrams.pdf) | SciCraft, unchanged |
-| [`docs/lora-rylr998-design-notes.md`](docs/lora-rylr998-design-notes.md) | Based on SciCraft's original engineering README |
-| [`tools/serial_passthrough/`](tools/serial_passthrough/) | SciCraft's test sketch (pins corrected) |
-| [`docs/datasheets/`](docs/datasheets/) | REYAX AT-command guide, as included in SciCraft's repository |
-
-### What Groundwave adds
-
-The firmware was rewritten from the ground up as v2:
-- ESP-NOW transport, so it works with two bare ESP32 boards and no LoRa module
-- an encrypted, authenticated radio link (AES-256-GCM) with replay protection
-- store-and-forward delivery, receipts, typing indicator and seen status
-- a modular codebase with unit tests and CI
-- the ground-station web UI
-
-See [CHANGELOG.md](CHANGELOG.md) for the full history.
-
-## License notice
-
-SciCraft's Offline_Messenger is released under the MIT License:
-
-```
-Copyright (c) 2026 SciCraft
-```
-
-Groundwave keeps that notice (see [LICENSE](LICENSE)) and is released under the same MIT License.
+Versions up to 2.4 included some of SciCraft's material (the original schematics, a design write-up
+based on his README, and a serial test sketch). From version 2.5 Groundwave's firmware, hardware design
+and documentation are its own; those files remain only in the repository's earlier history, where they
+stay covered by SciCraft's MIT license notice (see [LICENSE](LICENSE)).
 
 ## Third-party libraries
 

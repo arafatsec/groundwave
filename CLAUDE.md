@@ -2,7 +2,7 @@
 
 Formerly "Offline Messenger" (renamed in v2.3.0).
 
-Two-node text chat with no internet. Each phone joins its node's Wi-Fi AP (Wi-Fi `Groundwave-1`/`-2`, password `groundwave`, http://192.168.4.1). Nodes talk over ESP-NOW (default) or a REYAX RYLR998 LoRa module. Firmware v2.4.0; see README.md, docs/architecture.md and docs/protocol.md.
+Two-node text chat with no internet. Each phone joins its node's Wi-Fi AP (Wi-Fi `Groundwave-1`/`-2`, password `groundwave`, http://192.168.4.1). Nodes talk over ESP-NOW (default) or a REYAX RYLR998 LoRa module. Firmware v2.5.0; see README.md, docs/architecture.md and docs/protocol.md.
 
 ## User's hardware
 - **No LoRa modules yet**: only 2 bare ESP32 boards (CH343 USB) on **COM3 = node 1** and **COM4 = node 2**.
@@ -24,9 +24,9 @@ Two-node text chat with no internet. Each phone joins its node's Wi-Fi AP (Wi-Fi
 - Libraries: ESP32Async/AsyncTCP and ESP32Async/ESPAsyncWebServer (the me-no-dev forks don't build on core 3.x).
 
 ## LoRa notes (for when modules arrive)
-- UART pins are swapped compared with the Arduino default: ESP32 RX2 = GPIO17 (from module TXD), TX2 = GPIO16 (to module RXD), 115200 8N1. RYLR998 runs on 3.3 V only.
-- The module allows one AT+SEND in flight, so transport_lora.cpp queues commands. The frame is `<type digit><4 hex id><payload>`, with '\n' sent as 0x1E.
+- Groundwave Node v1 pins (hardware/README.md): LoRa UART2 RX=GPIO16, TX=GPIO17; WS2812 LED GPIO27; passive buzzer GPIO25; SOS button GPIO32; GPS reserved GPIO34/33. RYLR998 runs on 3.3 V only; default band 867 MHz (Bangladesh 866-868).
+- The module allows one AT+SEND in flight, so transport_lora.cpp queues commands. Frames are the encrypted binary frame, base64-encoded. `/at <cmd>` in the console talks to the module.
 - RYLR998 network ID must be 3–15 or 18.
-- The original v1 engineering doc is docs/lora-rylr998-design-notes.md. Original code credited "By SciCraft".
+- Since v2.5 no SciCraft files remain in the tree (only in history before 2.5); CREDITS.md thanks SciCraft and LICENSE keeps his notice for that history.
 - Sketch lives in `firmware/Groundwave/Groundwave.ino` (folder name must match the .ino for Arduino IDE). Radio magic is `GW`, protocol version 4.
 - Security (docs/security.md): AES-256-GCM per frame (frame_crypto.h), key = PBKDF2 of `settings.netKey` (default `groundwave-default-key`). The boot counter is in NVS namespace "gwsec" (never cleared). secureOpen() pipeline: header filter, replay check, GCM open, rxBoot == myBoot (Hello exempt), then commit. Hotspot uses WPA2/WPA3 + PMF. Test a wrong key over USB with `/key <x>` on one board.

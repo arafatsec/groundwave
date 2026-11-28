@@ -21,7 +21,7 @@
       setTimeout(() => {
         this.readyState = 1;
         this.onopen && this.onopen();
-        this.emit({ t: "init", fw: "2.4.0", transport: "ESP-NOW", freq: 2412000000, maxText: 200,
+        this.emit({ t: "init", fw: "2.5.0", transport: "ESP-NOW", freq: 2412000000, maxText: 200,
           node: { name: settings.name, addr: 1, peer: 2, net: 18, ssid: settings.ssid },
           sec: { cipher: "AES-256-GCM", defaultKey: true, defaultPass: true, wifi: "WPA2/WPA3" } });
         this.emit({ t: "history", first: true, done: true, msgs: history });
@@ -55,6 +55,11 @@
             }, 3800);
           }
         }, 500);
+      } else if (m.t === "sos") {
+        const msg = { id: nextId++, out: true, st: "queued", text: "\u{1F198} SOS: Node 1 pressed the emergency button", ts: Date.now() };
+        history.push(msg);
+        this.emit({ t: "msg", m: msg });
+        setTimeout(() => { msg.st = "delivered"; this.emit({ t: "msg", m: msg }); }, 500);
       } else if (m.t === "retry") {
         const msg = history.find((h) => h.id === m.id);
         if (msg) { msg.st = "delivered"; this.emit({ t: "msg", m: msg }); }
@@ -72,7 +77,7 @@
           seq++;
           this.emit({ t: "rt", ev: "sent", seq });
           if (Math.random() < 0.1) setTimeout(() => this.emit({ t: "rt", ev: "timeout", seq }), 300);
-          else this.emit({ t: "rt", ev: "result", seq, rssi: -50 - Math.round(Math.random() * 25), snr: 30, rtt: 8 + Math.round(Math.random() * 6) });
+          else this.emit({ t: "rt", ev: "result", seq, rssi: -50 - Math.round(Math.random() * 25), snr: 30, rtt: 8 + Math.round(Math.random() * 6), up_rssi: -52 - Math.round(Math.random() * 25), up_snr: 29 });
         }, m.interval || 1000);
       } else if (m.t === "rt_stop") {
         clearInterval(rtTimer);

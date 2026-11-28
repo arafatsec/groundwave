@@ -9,5 +9,6 @@ using TransportRxHandler = void (*)(const uint8_t* frame, size_t len, int rssi, 
 bool        transportBegin(TransportRxHandler onReceive);
 void        transportPoll();                                         // call from loop()
 bool        transportSend(const uint8_t* frame, size_t len, uint8_t to);  // fire-and-forget
+bool        transportRawCommand(const String& cmd);  // LoRa: send an AT command; false if unsupported
 const char* transportName();
 uint32_t    transportFrequencyHz();

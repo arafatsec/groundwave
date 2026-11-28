@@ -28,6 +28,8 @@ void printHelp() {
       "  /status       show node and peer status\n"
       "  /typing       tell the other node you are typing\n"
       "  /seen         mark received messages as seen\n"
+      "  /sos          send an emergency alert (same as holding the SOS button)\n"
+      "  /at <cmd>     LoRa builds: send an AT command to the module, e.g. /at AT+BAND?\n"
       "  /name <name>  set this node's display name (restarts)\n"
       "  /key <secret> set the shared network key, same on both nodes (restarts)\n"
       "  /wifi <pass>  set the Wi-Fi hotspot password, 8-63 chars (restarts)\n"
@@ -47,6 +49,10 @@ void handle(String s) {
   else if (s == "/status") printStatus();
   else if (s == "/typing") messengerSetTyping(true);
   else if (s == "/seen") messengerMarkSeen();
+  else if (s == "/sos") messengerSendSos();
+  else if (s.startsWith("/at ")) {
+    if (!transportRawCommand(s.substring(4))) Serial.println("[CFG] /at only works in LoRa builds");
+  }
   else if (s == "/reboot") webScheduleRestart(200);
   else if (s == "/factory") {
     settingsFactoryReset();
