@@ -10,7 +10,7 @@ Each phone connects to its own ESP32's Wi-Fi hotspot and opens a chat page. The 
 
 ![Firmware build](https://img.shields.io/badge/firmware-v2.4.0-ffad1f) ![Platform](https://img.shields.io/badge/platform-ESP32-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey) [![Build](https://github.com/arafatsec/groundwave/actions/workflows/firmware.yml/badge.svg)](https://github.com/arafatsec/groundwave/actions/workflows/firmware.yml)
 
-> 🙏 **Inspired by [SciCraft](https://github.com/SciCraft9)'s [Offline_Messenger](https://github.com/SciCraft9/Offline_Messenger).** The original idea, LoRa hardware design and schematics are SciCraft's work. Groundwave is a ground-up firmware rewrite built on that foundation. Thank you, SciCraft! See [CREDITS.md](CREDITS.md).
+> 🙏 **Thanks to [SciCraft](https://github.com/SciCraft9)**, whose open-source [Offline_Messenger](https://github.com/SciCraft9/Offline_Messenger) was the starting point for this project. Groundwave's firmware has since been rewritten from scratch. See [CREDITS.md](CREDITS.md).
 
 ---
 
@@ -161,6 +161,8 @@ Group chat with per-device keys for more than two nodes, a small OLED + keyboard
 
 ## Credits and license
 
-**Huge thanks to [SciCraft](https://github.com/SciCraft9) (Jeeved).** Groundwave was inspired by and started from SciCraft's open-source **[Offline_Messenger](https://github.com/SciCraft9/Offline_Messenger)**: the concept, the RYLR998 LoRa hardware design, the schematics and the original web-terminal firmware are all SciCraft's work. Please ⭐ the original repository and check out SciCraft's other projects. Full details of what came from where are in [CREDITS.md](CREDITS.md).
+Groundwave is designed and built by **Arafat Ul Islam** ([@arafatsec](https://github.com/arafatsec)).
 
-Groundwave v2 (ESP-NOW transport, encrypted link, messaging core and UI) is by **Arafat Ul Islam** ([@arafatsec](https://github.com/arafatsec)). Released under the [MIT License](LICENSE), keeping SciCraft's original copyright notice.
+**Thanks to [SciCraft](https://github.com/SciCraft9)**, whose open-source [Offline_Messenger](https://github.com/SciCraft9/Offline_Messenger) was the starting point for this project. Groundwave's firmware has since been rewritten from scratch; the original LoRa schematics and design notes are included with credit. See [CREDITS.md](CREDITS.md).
+
+Released under the [MIT License](LICENSE), keeping SciCraft's original copyright notice as that license requires.

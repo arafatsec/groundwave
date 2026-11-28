@@ -1,22 +1,16 @@
 # Credits and thanks
 
-## SciCraft — the project that started it all 🙏
+## Thank you, SciCraft 🙏
 
-**Groundwave exists because of [SciCraft](https://github.com/SciCraft9)** (Jeeved), who designs and
-shares wonderful projects about technology, robotics and cybersecurity.
+Thanks to **[SciCraft](https://github.com/SciCraft9)** (Jeeved), whose open-source
+**[Offline_Messenger](https://github.com/SciCraft9/Offline_Messenger)** was the starting point for
+this project: an ESP32 + REYAX RYLR998 LoRa messenger with a browser interface served from the board.
+Groundwave's firmware has since been rewritten from scratch.
 
-This project was **inspired by and built on top of SciCraft's
-[Offline_Messenger](https://github.com/SciCraft9/Offline_Messenger)**: an ESP32 + REYAX RYLR998 LoRa
-messenger with a browser interface served from the board. The idea of phones chatting through
-their own ESP32 with no internet, the LoRa hardware design, the wiring and schematics, and the
-original web terminal firmware all come from SciCraft's work.
+Thank you for documenting it so well and releasing it under an open license. Check out
+SciCraft's other projects on [GitHub](https://github.com/SciCraft9).
 
-Thank you, SciCraft, for building it, documenting it so thoroughly, and releasing it under an open
-license so others can learn from it and take it further. If you like Groundwave, please go and
-⭐ **[star the original project](https://github.com/SciCraft9/Offline_Messenger)** and check out
-SciCraft's other builds.
-
-### What comes from SciCraft's project
+### Material from SciCraft's project included here
 
 | In this repository | Origin |
 |---|---|
