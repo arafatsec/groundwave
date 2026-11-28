@@ -25,6 +25,7 @@ struct ChatMessage {
   // outbox bookkeeping
   uint8_t  attempts = 0;
   uint32_t lastTryAt = 0;
+  uint32_t lastTryUs = 0;   // micros() of the last attempt (delivery timing)
   bool     waitRetry = false;
   uint32_t nextTryAt = 0;
 };

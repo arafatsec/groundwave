@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.6.1 (2026-11-29)
+
+### Fixed
+- Store-and-forward: a message that was mid-retry when the peer came back was parked again for the
+  full 15 s after the wake-up. It now retries within 0.8 s when the peer is already online
+  (worst case after a peer restart went from 16.9 s to 2.7 s on the bench).
+
+### Added
+- Console logs the on-device delivery round trip: `[TX] #id delivered (N us, try k)`.
+- `paper/`: research paper draft (LaTeX), bench measurement script, raw data and figures.
+
 ## 2.6.0 (2026-11-29)
 
 ### Added

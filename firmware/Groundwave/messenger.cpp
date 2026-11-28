@@ -81,6 +81,7 @@ void send(gw::PacketType type, uint8_t to, uint16_t id, const String& payload = 
 void transmit(ChatMessage& m) {
   m.attempts++;
   m.lastTryAt = millis();
+  m.lastTryUs = micros();
   send(gw::PacketType::Data, settings.peerAddr, m.wireId, m.text);
 }
 
@@ -239,9 +240,11 @@ void serviceOutbox() {
       return;
     }
     // Peer did not answer this round: park it until the peer is heard again.
+    // If the peer is already back (it rejoined while this round was running, after
+    // wakeQueued() fired), retry soon instead of waiting the full parking time.
     m.state = MsgState::Queued;
     m.waitRetry = true;
-    m.nextTryAt = now + QUEUED_RETRY_MS;
+    m.nextTryAt = now + (peer.online() ? 2 * ACK_TIMEOUT_MS : QUEUED_RETRY_MS);
     inflight = -1;
     emit(m);
   }

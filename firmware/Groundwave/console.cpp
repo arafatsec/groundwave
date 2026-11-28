@@ -118,6 +118,11 @@ void consoleOnMessage(const ChatMessage& m) {
   }
   static const char* names[] = {"queued", "sending", "delivered", "FAILED", "?", "seen"};
   if (m.state == MsgState::Sending) return;  // too chatty
+  if (m.state == MsgState::Delivered) {      // radio round trip of the attempt that got through
+    Serial.printf("[TX] #%lu delivered (%lu us, try %u)\n", (unsigned long)m.id,
+                  (unsigned long)(micros() - m.lastTryUs), m.attempts);
+    return;
+  }
   Serial.printf("[TX] #%lu %s\n", (unsigned long)m.id, names[(int)m.state]);
 }
 

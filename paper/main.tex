@@ -1,0 +1,194 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
+\usepackage[hidelinks]{hyperref}
+
+\begin{document}
+
+\title{Groundwave: A Low-Cost, App-Free Encrypted Off-Grid Messenger\\for Disaster Response}
+
+% Co-authorship and affiliations must be confirmed by every listed author before submission.
+\author{\IEEEauthorblockN{Arafat Ul Islam}
+\IEEEauthorblockA{International University of Business\\Agriculture and Technology (IUBAT)\\Dhaka, Bangladesh\\arafat@iubat.edu}
+\and
+\IEEEauthorblockN{Sajal Saha}
+\IEEEauthorblockA{Miyan Research Institute\\International University of Business\\Agriculture and Technology (IUBAT)\\Dhaka, Bangladesh}}
+
+\maketitle
+
+\begin{abstract}
+When cyclones and floods take mobile networks down, the people who most need to coordinate lose the ability to do so. Existing off-grid messengers either require a dedicated app paired over Bluetooth, which must be installed before the disaster, or rely on phone-to-phone radios with very short range. We present \emph{Groundwave}, an open-source messenger built from an ESP32 microcontroller that any phone can use through its web browser, with no app and no internet. Each node runs a Wi-Fi hotspot with a captive portal; nodes relay messages over ESP-NOW or a LoRa module. Every radio frame is protected with AES-256-GCM using a nonce derived from a persisted boot counter and a per-boot frame counter, a sliding replay window and session binding. The node adds store-and-forward delivery, delivery and read receipts, an SOS alert, an e-paper status screen with a Wi-Fi QR code, and solar charging, at an estimated parts cost of \texttt{BDT}~7,500--9,500 per node. On a two-node ESP-NOW bench, all 300 test messages of 16--200 bytes were delivered on the first attempt, with a median application-level round trip of 6.5--8.3\,ms. Store-and-forward delivered 25 of 25 messages queued while the peer was offline; the experiment also exposed a retry-scheduling race that delayed one message per outage by 15\,s, which we fixed, reducing the worst case from 16.9\,s to 2.7\,s after the peer restarts. We describe the design, the security protocol, the hardware and the open limitations, chiefly long-range LoRa field tests and multi-hop relay.
+\end{abstract}
+
+\begin{IEEEkeywords}
+disaster communication, off-grid messaging, ESP32, ESP-NOW, LoRa, AES-GCM, captive portal, store-and-forward
+\end{IEEEkeywords}
+
+\section{Introduction}
+Bangladesh is among the countries most exposed to cyclones, storm surges and floods. In these events the mobile network fails at the moment it is needed: towers lose grid power and backhaul, and the remaining capacity is overwhelmed. Union disaster committees, volunteers and families then fall back on runners, loudspeakers and word of mouth.
+
+Off-grid messaging systems exist, but adoption is the hard problem. Mesh radio projects such as Meshtastic~\cite{meshtastic} reach long distances with LoRa~\cite{augustin2016lora}, yet each user needs a companion app paired over Bluetooth. Phone-to-phone systems such as Briar~\cite{briar} and the Serval Project~\cite{serval} need an app installed in advance and their Wi-Fi or Bluetooth range is short. In a disaster, people use whatever phone they have, often with no app store access and limited technical skill.
+
+Groundwave takes a different trade-off: the intelligence lives in a small, cheap node, and the phone is only a browser. A user joins the node's Wi-Fi hotspot (by scanning a QR code on the node's screen), the captive portal opens the chat, and messages travel to the other node over a radio link the phone never sees. Our contributions are:
+\begin{itemize}
+\item an app-free system architecture in which any Wi-Fi phone becomes a terminal of an encrypted off-grid link (Section~\ref{sec:design});
+\item a compact authenticated-encryption frame format for constrained radios, with nonce uniqueness across reboots, replay protection and session binding (Section~\ref{sec:security});
+\item an open hardware design (carrier PCB, weather-sealed enclosure, e-paper status screen, solar charging) costed for local manufacture (Section~\ref{sec:impl});
+\item a bench evaluation of delivery latency and store-and-forward behaviour, including a scheduling bug the evaluation revealed and its fix (Section~\ref{sec:eval}).
+\end{itemize}
+All firmware, hardware files and measurement scripts are public under the MIT licence~\cite{groundwave}.
+
+\section{Related Work}
+\textbf{LoRa mesh devices.} Meshtastic~\cite{meshtastic} pairs a phone app with a LoRa radio over Bluetooth and floods messages through a mesh. It is the closest system to ours in hardware, but it assumes every user installs the app and pairs a radio. LoRa itself has been characterised extensively: its chirp spread spectrum modulation trades data rate for range and robustness~\cite{augustin2016lora}, and the channel saturates quickly as traffic grows~\cite{bor2016scale}, which constrains any chatty protocol.
+
+\textbf{Phone-only networks.} Briar~\cite{briar} synchronises encrypted messages over Bluetooth, Wi-Fi or Tor, and the Serval Project~\cite{serval} built ad-hoc telephony and messaging from phones. Both need software on every handset and their range is limited by phone radios.
+
+\textbf{Positioning.} Groundwave sits between the two: dedicated radio hardware like Meshtastic, but zero software on the phone. The cost is that a user must be within Wi-Fi range of a node; the benefit is that a single deployed node serves every phone nearby, including phones of people who have never heard of the system.
+
+\section{System Design}\label{sec:design}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize, node distance=4mm and 7mm,
+  box/.style={draw, rounded corners=2pt, minimum height=8mm, align=center, fill=gray!8},
+  arr/.style={-{Latex[length=1.6mm]}, thick}]
+\node[box] (p1) {Phone\\(browser)};
+\node[box, right=of p1] (n1) {Node A\\ESP32};
+\node[box, right=14mm of n1] (n2) {Node B\\ESP32};
+\node[box, right=of n2] (p2) {Phone\\(browser)};
+\draw[arr, <->] (p1) -- node[above, align=center, font=\scriptsize]{Wi-Fi\\WPA2/3} (n1);
+\draw[arr, <->] (n1) -- node[above, align=center, font=\scriptsize]{ESP-NOW\\or LoRa} node[below, font=\scriptsize]{AES-GCM} (n2);
+\draw[arr, <->] (n2) -- node[above, align=center, font=\scriptsize]{Wi-Fi\\WPA2/3} (p2);
+\end{tikzpicture}
+\caption{Groundwave architecture. Phones talk to their own node over its hotspot (HTTP and a WebSocket); nodes relay encrypted frames over the radio link.}
+\label{fig:arch}
+\end{figure}
+
+Fig.~\ref{fig:arch} shows the architecture. Each node is an ESP32 that runs three things at once: a Wi-Fi access point with a captive DNS server, an HTTP and WebSocket server that serves a single-page chat interface, and a radio transport to the peer node.
+
+\textbf{Phone side.} The interface is a static page compressed into the firmware. A JSON protocol over the WebSocket carries messages, delivery state, peer presence, typing indicators, read receipts and telemetry. Because the node keeps a 60-message history, a phone that joins late, or reloads, is brought up to date immediately. The hotspot uses WPA2/WPA3 transition mode with protected management frames~\cite{wpa3}.
+
+\textbf{Radio side.} Two transports implement one interface. ESP-NOW~\cite{espnow} uses the ESP32's own 2.4\,GHz radio with no extra hardware and frames up to 250 bytes; it is the default and the configuration evaluated here. The LoRa transport drives a REYAX RYLR998 module~\cite{rylr998} over UART with AT commands; because the module accepts only one transmission at a time, commands are queued, and frames are base64-encoded to fit its text interface, which limits a message to 140 bytes.
+
+\textbf{Reliability.} Every chat message is acknowledged. The sender retries up to four times with a 400\,ms acknowledgement timeout (three times with 3\,s on LoRa). If the peer does not answer, the message is parked; it is woken when the peer is heard again and expires after 30 minutes. Nodes broadcast a presence beacon every 2\,s; a peer is considered offline after 6.5\,s of silence. The beacon also carries the identifier of the newest message the user has seen, so a lost read receipt is repaired by the next beacon. Receivers suppress duplicates within a 60\,s window keyed by sender and message identifier.
+
+\textbf{Emergency features.} Holding the node's SOS button for 2\,s, tapping SOS in the interface, or a console command sends an alert that the receiving node announces with a distinct buzzer and LED pattern and, on nodes with a screen, a full-screen alert.
+
+\textbf{Concurrency.} All messenger and transport state is touched only from the main loop task. WebSocket callbacks push into a mutex-protected inbox and the ESP-NOW receive callback pushes into a FreeRTOS queue. The e-paper screen, whose refresh blocks for up to two seconds, is driven from its own task that receives a snapshot of the display state, so a refresh never delays the radio.
+
+\section{Security Protocol}\label{sec:security}
+
+\textbf{Threat model.} An attacker within radio range can record, inject, modify and replay frames, and can run their own node. The attacker does not know the network key. We aim for confidentiality and integrity of message content, rejection of forged and replayed frames, and no message accepted from an earlier session of the peer. We do not hide traffic metadata (who talks to whom, when, and frame sizes), and all nodes of a network share one key.
+
+\textbf{Frame format.} A frame is an 18-byte cleartext header, the encrypted inner packet and a 16-byte GCM tag (Table~\ref{tab:frame}). The header carries a magic value, protocol version, network identifier, source and destination addresses, the sender's boot counter and frame counter, and the receiver's boot counter as last seen by the sender. The whole header is authenticated as associated data; the inner packet (type, message identifier, payload) is encrypted. Per-frame overhead is 37 bytes, leaving 213 bytes of payload on ESP-NOW.
+
+\begin{table}[t]
+\caption{Groundwave frame (protocol v4)}
+\label{tab:frame}
+\centering
+\begin{tabular}{@{}lrl@{}}
+\toprule
+Field & Bytes & Protection \\
+\midrule
+Magic, version, network id & 4 & authenticated \\
+Source, destination & 2 & authenticated \\
+Sender boot counter & 4 & authenticated \\
+Sender frame counter & 4 & authenticated \\
+Receiver boot counter (as seen) & 4 & authenticated \\
+Type, message id & 3 & encrypted \\
+Payload (UTF-8) & $\le$213 & encrypted \\
+GCM tag & 16 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Keys and nonces.} The 256-bit key is derived from a shared network secret with PBKDF2-HMAC-SHA256~\cite{rfc8018} (4,096 iterations, salt bound to the protocol version and network identifier). GCM fails catastrophically if a nonce repeats under one key~\cite{nist80038d}. The 12-byte nonce is the source address, destination, boot counter, frame counter and a constant. The boot counter is stored in non-volatile memory and incremented at every start before any frame is sent, and the frame counter never repeats within a boot, so a nonce is never reused for a given key and sender, even across power loss.
+
+\textbf{Receive pipeline.} A frame is processed in a fixed order: header sanity filter, replay check, GCM decryption, session check, and only then commit. The replay window accepts each (boot, counter) pair once and tolerates reordering within 64 frames; it is updated only after authentication succeeds, so forged frames cannot advance it. The session check requires the receiver-boot field to equal the receiver's current boot counter (presence beacons are exempt so a restarted peer can re-synchronise); a frame recorded before the receiver rebooted is therefore rejected even though it is authentic. Rejected frames are counted and shown in the interface.
+
+\textbf{Limitations.} A shared network key means a single compromised node exposes the network, and there is no forward secrecy. Per-device keys and key revocation are on the roadmap.
+
+\section{Implementation}\label{sec:impl}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.48\linewidth]{figures/hero.png}\hfill
+\includegraphics[width=0.48\linewidth]{figures/assembly-open.png}
+\caption{Groundwave Node v1 design: the front (left) has a built-in solar panel, a 1.54-inch e-paper screen showing the Wi-Fi QR code, a status light and a flush SOS button; inside (right) are the carrier PCB with the ESP32 and LoRa module, two 18650 cells, an MPPT solar charger and a 5\,V boost converter.}
+\label{fig:hw}
+\end{figure}
+
+\textbf{Firmware.} The firmware (v2.6) is written in C++ on the Arduino core for ESP32 (ESP-IDF based) and built with PlatformIO. It uses about 1.1\,MB of the 1.3\,MB application partition and 58\,kB of static RAM. Cryptography uses the mbedTLS library in the ESP32 core. Fifteen unit tests for the frame format, encryption, tamper and wrong-key rejection, replay windows and duplicate suppression run on the target board. Settings live in non-volatile storage, so one firmware image serves every node.
+
+\textbf{Hardware.} Fig.~\ref{fig:hw} shows the node. A two-layer 60\,$\times$\,74\,mm carrier PCB (designed in KiCad, design-rule clean) takes a plug-in ESP32 DevKitC and RYLR998 module, with JST connectors for the status LED, buzzer, SOS button, e-paper screen, battery sense and a reserved GPS port; all signal pins avoid ESP32 strapping pins. The 146\,$\times$\,86\,$\times$\,50\,mm enclosure is 3D-printed in PETG or ASA with a TPU gasket. The e-paper screen shows the Wi-Fi QR code, peer status, battery level, unread count and the last message, and retains its image without power. Power comes from two 18650 cells charged by a CN3791 MPPT controller from a 66\,$\times$\,44\,mm sticker panel in the cover and an external panel.
+
+\textbf{Cost and power.} The estimated parts cost is \texttt{BDT}~7,500--9,500 per node at local retail prices, dominated by the LoRa module and the screen. With the hotspot always on, the node draws roughly 0.6\,W, about 14\,Wh per day; the cells hold about 18\,Wh usable. The built-in panel yields only about 1.5\,Wh on a sunny day, so continuous operation needs a 5--6\,W external panel. These figures are estimates; field measurement is pending.
+
+\section{Evaluation}\label{sec:eval}
+
+\textbf{Setup.} Two ESP32 DevKit boards (ESP32-WROOM-32) ran firmware v2.6 with the ESP-NOW transport, about 1\,m apart on a desk, each connected to a PC over USB, with a received signal strength of about $-49$\,dBm. A Python script drove the nodes through their USB consoles. Delivery round trip is measured by the sending node itself, from the transmission of the attempt that succeeded to the processing of the acknowledgement on the main loop, using the microsecond timer; this includes radio time, encryption on both ends, the peer's processing and loop scheduling, but excludes USB latency. All scripts and raw data are in the repository.
+
+\textbf{Delivery latency.} Node~A sent 100 messages each of 16, 100 and 200 bytes, one at a time. All 300 were delivered on the first attempt. Table~\ref{tab:lat} and Fig.~\ref{fig:lat} summarise the round trips. The median grows by about 1.7\,ms from 16 to 200 bytes, consistent with longer air time and more data to encrypt; the tail up to 17\,ms reflects loop scheduling, since the main loop also serves the web server and console. A repeat run gave medians within 0.1\,ms.
+
+\begin{table}[t]
+\caption{Application-level delivery round trip, ESP-NOW (100 messages per size)}
+\label{tab:lat}
+\centering
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+Size (B) & Delivered & Median & Mean & P95 & Max \\
+ & & (ms) & (ms) & (ms) & (ms) \\
+\midrule
+16  & 100/100 & 6.53 & 7.03 & 9.07  & 13.12 \\
+100 & 100/100 & 7.33 & 7.82 & 9.93  & 16.90 \\
+200 & 100/100 & 8.26 & 8.83 & 11.04 & 13.60 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/latency_cdf.pdf}
+\caption{Distribution of delivery round trips by message size.}
+\label{fig:lat}
+\end{figure}
+
+\textbf{Store-and-forward.} To simulate a node going offline, the script held node~B in reset for 9\,s (longer than the 6.5\,s presence timeout), queued five messages on node~A, then released node~B and recorded when each message was confirmed. We ran five trials.
+
+In firmware v2.6.0 all 25 messages arrived, but in every trial exactly one of the five arrived about 15\,s late (Fig.~\ref{fig:sf}). The cause was a race in retry scheduling: when the peer reappears, the node wakes all parked messages, but a message that is in the middle of its retry round at that moment finishes the round, fails, and is parked again for the full 15\,s parking interval after the wake-up has already happened. The fix parks a message for only two acknowledgement timeouts when the peer is already known to be online. With the fix, all 25 messages arrived within 1.82--2.67\,s of node~B's release, which is dominated by node~B booting and announcing itself, with no duplicates on the receiving side and every message delivered on its first attempt after rejoin.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/store_forward.pdf}
+\caption{Time from the peer's restart to delivery of each of 25 queued messages (5 trials), before and after the retry-scheduling fix.}
+\label{fig:sf}
+\end{figure}
+
+\textbf{Security checks.} With one node given a different network key, every frame it sent was rejected by the other node and counted, and no message was displayed. Holding a board in reset and restarting it confirmed that the boot counter advances and that sessions re-synchronise through presence beacons. The unit tests cover tampered ciphertext, tampered header, wrong key, replayed and out-of-window frames.
+
+\textbf{What we have not measured.} We have not yet measured LoRa range or reliability (no modules were available), current draw and battery life, behaviour with many phones per node, or the e-paper screen in operation. We also tested only two nodes.
+
+\section{Discussion and Future Work}
+The bench results show that the app-free design adds little delay: a message round trip of under 10\,ms for 95\,\% of messages is far below what a human notices, so the latency budget is free for longer, slower links. The store-and-forward bug illustrates why delay-tolerant behaviour must be tested with real outages and not only in code review: the logic was correct in each state on its own and wrong only at a transition.
+
+The main open work is range. ESP-NOW reaches tens to a few hundred metres depending on terrain; serving a union requires LoRa and multi-hop relay, where channel capacity becomes the limit~\cite{bor2016scale}, so beacons, typing indicators and receipts must be rate-limited or disabled on LoRa (the firmware already lengthens their intervals). Planned work, in order: LoRa field tests on campus and in a coastal union; multi-hop relay with duplicate suppression; a GPS module so an SOS carries a location; a low-power mode that keeps the hotspot off until needed; group broadcast for disaster committees; a Bangla one-tap interface; and a gateway node that forwards messages when any node reaches the internet. Radio frequency use for LoRa is subject to approval by the national regulator before deployment.
+
+\section{Conclusion}
+Groundwave shows that an encrypted off-grid messenger can serve unmodified phones through a browser, from a node that costs a few thousand taka to build. The protocol keeps GCM nonces unique across reboots, rejects forged, replayed and stale-session frames, and fits in a 250-byte radio frame. On the bench, delivery is reliable and fast, and testing with simulated outages found and fixed a delay in store-and-forward. Field evaluation over LoRa is the next step.
+
+\section*{Availability}
+Firmware, hardware design files, measurement scripts and raw data: \url{https://github.com/arafatsec/groundwave} (MIT licence).
+
+\section*{Acknowledgment}
+We thank SciCraft, whose open-source LoRa web terminal was the starting point for the first prototype.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

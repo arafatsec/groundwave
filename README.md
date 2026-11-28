@@ -8,7 +8,7 @@ Each phone connects to its own ESP32's Wi-Fi hotspot and opens a chat page. The 
  Phone A ──Wi-Fi──▶ ESP32 node 1  ◀── ESP-NOW / LoRa radio ──▶  ESP32 node 2 ◀──Wi-Fi── Phone B
 ```
 
-![Firmware build](https://img.shields.io/badge/firmware-v2.6.0-ffad1f) ![Platform](https://img.shields.io/badge/platform-ESP32-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey) [![Build](https://github.com/arafatsec/groundwave/actions/workflows/firmware.yml/badge.svg)](https://github.com/arafatsec/groundwave/actions/workflows/firmware.yml)
+![Firmware build](https://img.shields.io/badge/firmware-v2.6.1-ffad1f) ![Platform](https://img.shields.io/badge/platform-ESP32-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey) [![Build](https://github.com/arafatsec/groundwave/actions/workflows/firmware.yml/badge.svg)](https://github.com/arafatsec/groundwave/actions/workflows/firmware.yml)
 
 > 🙏 **Thanks to [SciCraft](https://github.com/SciCraft9)**, whose open-source [Offline_Messenger](https://github.com/SciCraft9/Offline_Messenger) was the starting point for this project. Groundwave's firmware and hardware have since been redesigned from scratch. See [CREDITS.md](CREDITS.md).
 
