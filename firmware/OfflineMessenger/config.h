@@ -3,7 +3,7 @@
 // factory defaults and hardware constants.
 #pragma once
 
-#define FW_VERSION "2.0.0"
+#define FW_VERSION "2.1.0"
 
 // ---------------------------------------------------------------- radio
 #define TRANSPORT_ESPNOW 1   // ESP32 built-in radio, no extra hardware

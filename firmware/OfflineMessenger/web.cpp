@@ -30,7 +30,7 @@ SemaphoreHandle_t inboxLock = nullptr;
 uint32_t lastStatusAt = 0;
 uint32_t restartAt = 0;
 bool haveRef = false;
-double currentRef = 0;
+uint32_t currentRef = 0;  // client correlation id; uint32 so it round-trips exactly (doubles lose digits)
 
 const char* stateName(MsgState s) {
   switch (s) {
@@ -132,7 +132,7 @@ void sendSettings(AsyncWebSocketClient* c) {
   sendTo(c, d);
 }
 
-void sendError(AsyncWebSocketClient* c, const String& msg, double ref = 0) {
+void sendError(AsyncWebSocketClient* c, const String& msg, uint32_t ref = 0) {
   StaticJsonDocument<256> d;
   d["t"] = "error";
   d["msg"] = msg;
@@ -159,7 +159,7 @@ void handleCommand(const Command& cmd) {
     String text = doc["text"] | "";
     text.trim();
     String err;
-    currentRef = doc["ref"].as<double>();
+    currentRef = doc["ref"].as<uint32_t>();
     haveRef = true;
     uint32_t id = messengerSend(text, err);
     haveRef = false;

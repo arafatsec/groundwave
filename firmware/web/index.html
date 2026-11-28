@@ -3,159 +3,186 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#0f1720">
-<title>Offline Messenger</title>
+<meta name="theme-color" content="#04070c">
+<title>Offline Messenger // Ground Station</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <div id="app">
 
+  <!-- ============================================================ header -->
   <header class="topbar">
     <button class="peer" id="peerBtn" aria-label="Link details">
-      <div class="avatar" id="peerAvatar">?</div>
+      <div class="callsign" id="peerAvatar"><span>--</span></div>
       <div class="peer-text">
-        <div class="peer-name" id="peerName">Offline Messenger</div>
-        <div class="peer-status"><span class="dot" id="peerDot"></span><span id="peerStatus">Connecting to your node…</span></div>
+        <div class="peer-name"><span class="chev">◢</span><span id="peerName">ACQUIRING</span></div>
+        <div class="peer-status"><span class="dot" id="peerDot"></span><span id="peerStatus">SEARCHING FOR NODE…</span></div>
       </div>
     </button>
     <div class="top-actions">
-      <div class="bars" id="signalBars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <button class="icon-btn" id="rtBtn" aria-label="Range test" title="Range test">
-        <svg viewBox="0 0 24 24"><path d="M4.5 17.5a10.5 10.5 0 0 1 15 0M7.8 14.6a6 6 0 0 1 8.4 0M11 12.1a2 2 0 0 1 2 0"/><circle cx="12" cy="18" r="1.2"/></svg>
+      <svg class="linkviz" id="linkViz" viewBox="0 0 64 24" aria-hidden="true">
+        <circle cx="6" cy="12" r="3.2" class="lv-node"/>
+        <path d="M11 12 H53" class="lv-beam"/>
+        <path d="M11 12 H53" class="lv-pulse"/>
+        <circle cx="58" cy="12" r="3.2" class="lv-node lv-far"/>
+      </svg>
+      <div class="meter" id="signalBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <button class="icon-btn" id="rtBtn" aria-label="Signal scope" title="Signal scope">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12L18.4 5.6"/><circle cx="12" cy="12" r="1.2" class="fill"/></svg>
       </button>
-      <button class="icon-btn" id="settingsBtn" aria-label="Settings" title="Settings">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      <button class="icon-btn" id="settingsBtn" aria-label="System config" title="System config">
+        <svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
       </button>
     </div>
   </header>
 
+  <!-- ============================================================ telemetry strip -->
+  <div class="telemetry" id="telemetry">
+    <div class="tm"><label>RSSI</label><b id="tmRssi">---</b></div>
+    <div class="tm"><label>SNR</label><b id="tmSnr">---</b></div>
+    <div class="tm"><label>LINK Q</label><b id="tmQ">---</b></div>
+    <div class="tm"><label>FREQ</label><b id="tmFreq">---</b></div>
+    <div class="tm"><label>TX Q</label><b id="tmPend">-</b></div>
+    <div class="tm"><label>UPTIME</label><b id="tmUp">--</b></div>
+    <div class="tm"><label>UTC</label><b id="tmClock">--:--:--</b></div>
+  </div>
+
   <div class="banner hidden" id="banner"></div>
 
+  <!-- ============================================================ chat -->
   <main id="chat" aria-live="polite">
     <div class="empty hidden" id="empty">
-      <div class="empty-icon"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg></div>
-      <h2>No messages yet</h2>
-      <p>Messages travel node-to-node by radio.<br>No internet or SIM card needed.</p>
+      <div class="radar"><div class="sweep"></div><i></i><i></i><i></i></div>
+      <h2>CHANNEL CLEAR</h2>
+      <p>No transmissions logged.<br>Messages travel node-to-node by radio. No internet, no SIM.</p>
     </div>
-    <div class="loading" id="loading"><span></span><span></span><span></span></div>
+    <div class="loading" id="loading">
+      <div class="radar small"><div class="sweep"></div><i></i><i></i></div>
+      <p>ESTABLISHING UPLINK<span class="ell"></span></p>
+    </div>
     <div id="messages"></div>
   </main>
 
-  <button class="new-pill hidden" id="newPill">New messages ↓</button>
+  <button class="new-pill hidden" id="newPill">▼ INCOMING</button>
 
+  <!-- ============================================================ composer -->
   <footer class="composer">
-    <textarea id="msgInput" rows="1" placeholder="Message" maxlength="600" enterkeyhint="send" disabled></textarea>
-    <button id="sendBtn" class="send-btn" aria-label="Send" disabled>
+    <div class="prompt">
+      <span class="caret">&gt;</span>
+      <textarea id="msgInput" rows="1" placeholder="Compose transmission" maxlength="600" enterkeyhint="send" disabled></textarea>
+      <div class="counter" id="counter"></div>
+    </div>
+    <button id="sendBtn" class="send-btn" aria-label="Transmit" disabled>
       <svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"/></svg>
+      <span>TX</span>
     </button>
-    <div class="counter" id="counter"></div>
   </footer>
 
-  <!-- Link details -->
+  <!-- ============================================================ link details -->
   <div class="sheet hidden" id="infoSheet" role="dialog" aria-label="Link details">
     <div class="sheet-card">
-      <div class="sheet-head"><h3>Link details</h3><button class="icon-btn" data-close aria-label="Close">&times;</button></div>
-      <div class="section-label">Other node</div>
+      <div class="sheet-head"><h3><span class="tag">SYS</span>LINK DIAGNOSTICS</h3><button class="icon-btn" data-close aria-label="Close">✕</button></div>
+      <div class="section-label">REMOTE NODE</div>
       <dl class="kv">
-        <dt>Name</dt><dd id="kvPeerName">--</dd>
-        <dt>Status</dt><dd id="kvPeerState">--</dd>
-        <dt>Signal</dt><dd id="kvRssi">--</dd>
-        <dt>Last heard</dt><dd id="kvAgo">--</dd>
+        <dt>CALLSIGN</dt><dd id="kvPeerName">--</dd>
+        <dt>STATUS</dt><dd id="kvPeerState">--</dd>
+        <dt>SIGNAL</dt><dd id="kvRssi">--</dd>
+        <dt>LAST CONTACT</dt><dd id="kvAgo">--</dd>
       </dl>
-      <div class="section-label">This node</div>
+      <div class="section-label">LOCAL NODE</div>
       <dl class="kv">
-        <dt>Name</dt><dd id="kvNode">--</dd>
-        <dt>Address</dt><dd id="kvAddr">--</dd>
-        <dt>Radio</dt><dd id="kvTransport">--</dd>
-        <dt>Frequency</dt><dd id="kvFreq">--</dd>
-        <dt>Network ID</dt><dd id="kvNet">--</dd>
-        <dt>Wi-Fi</dt><dd id="kvSsid">--</dd>
-        <dt>Undelivered</dt><dd id="kvPending">--</dd>
-        <dt>Phones connected</dt><dd id="kvClients">--</dd>
-        <dt>Free memory</dt><dd id="kvHeap">--</dd>
-        <dt>Uptime</dt><dd id="kvUptime">--</dd>
-        <dt>Firmware</dt><dd id="kvFw">--</dd>
+        <dt>CALLSIGN</dt><dd id="kvNode">--</dd>
+        <dt>ADDRESS</dt><dd id="kvAddr">--</dd>
+        <dt>RADIO</dt><dd id="kvTransport">--</dd>
+        <dt>FREQUENCY</dt><dd id="kvFreq">--</dd>
+        <dt>NETWORK ID</dt><dd id="kvNet">--</dd>
+        <dt>HOTSPOT</dt><dd id="kvSsid">--</dd>
+        <dt>TX QUEUE</dt><dd id="kvPending">--</dd>
+        <dt>OPERATORS</dt><dd id="kvClients">--</dd>
+        <dt>FREE HEAP</dt><dd id="kvHeap">--</dd>
+        <dt>UPTIME</dt><dd id="kvUptime">--</dd>
+        <dt>FIRMWARE</dt><dd id="kvFw">--</dd>
       </dl>
     </div>
   </div>
 
-  <!-- Settings -->
-  <div class="sheet hidden" id="settingsSheet" role="dialog" aria-label="Settings">
+  <!-- ============================================================ settings -->
+  <div class="sheet hidden" id="settingsSheet" role="dialog" aria-label="System config">
     <div class="sheet-card">
-      <div class="sheet-head"><h3>Settings</h3><button class="icon-btn" data-close aria-label="Close">&times;</button></div>
+      <div class="sheet-head"><h3><span class="tag">CFG</span>SYSTEM CONFIG</h3><button class="icon-btn" data-close aria-label="Close">✕</button></div>
 
-      <div class="section-label">This phone</div>
+      <div class="section-label">THIS TERMINAL</div>
       <label class="switch-row">
-        <span>Notification sound</span>
+        <span>Audible alert on RX</span>
         <input type="checkbox" id="prefBeep"><i class="switch"></i>
       </label>
 
       <form id="settingsForm" autocomplete="off">
-        <div class="section-label">This node</div>
-        <label class="field"><span>Display name</span><input id="sName" maxlength="24" required></label>
+        <div class="section-label">NODE IDENTITY</div>
+        <label class="field"><span>CALLSIGN / DISPLAY NAME</span><input id="sName" maxlength="24" required></label>
         <div class="row2">
-          <label class="field"><span>This node's address</span><input id="sAddr" type="number" min="1" max="254" required></label>
-          <label class="field"><span>Other node's address</span><input id="sPeer" type="number" min="1" max="254" required></label>
+          <label class="field"><span>LOCAL ADDR</span><input id="sAddr" type="number" min="1" max="254" required></label>
+          <label class="field"><span>REMOTE ADDR</span><input id="sPeer" type="number" min="1" max="254" required></label>
         </div>
         <div class="row2">
-          <label class="field"><span>Network ID</span><input id="sNet" type="number" min="1" max="255" required></label>
-          <label class="field" id="chField"><span>Radio channel</span><select id="sCh"></select></label>
+          <label class="field"><span>NETWORK ID</span><input id="sNet" type="number" min="1" max="255" required></label>
+          <label class="field" id="chField"><span>RF CHANNEL</span><select id="sCh"></select></label>
         </div>
         <p class="hint">Both nodes need the same network ID and channel, with their addresses swapped (1 ↔ 2).</p>
 
-        <div class="section-label">Wi-Fi hotspot</div>
-        <label class="field"><span>Wi-Fi name</span><input id="sSsid" maxlength="32" required></label>
-        <label class="field"><span>Wi-Fi password</span><input id="sPass" type="password" minlength="8" maxlength="63" placeholder="Unchanged"></label>
+        <div class="section-label">WI-FI HOTSPOT</div>
+        <label class="field"><span>SSID</span><input id="sSsid" maxlength="32" required></label>
+        <label class="field"><span>PASSPHRASE</span><input id="sPass" type="password" minlength="8" maxlength="63" placeholder="Unchanged"></label>
         <label class="switch-row">
-          <span>Open network (no password)</span>
+          <span>Open network (no passphrase)</span>
           <input type="checkbox" id="sOpen"><i class="switch"></i>
         </label>
         <label class="switch-row">
-          <span>Buzzer on the node</span>
+          <span>Node buzzer</span>
           <input type="checkbox" id="sSound"><i class="switch"></i>
         </label>
 
         <p class="form-error hidden" id="settingsError"></p>
-        <button class="btn primary wide" type="submit">Save and restart node</button>
+        <button class="btn primary wide" type="submit">WRITE CONFIG &amp; REBOOT</button>
       </form>
 
-      <div class="section-label">Danger zone</div>
-      <button class="btn ghost wide danger" id="clearBtn">Clear chat history on this node</button>
+      <div class="section-label danger-label">DANGER ZONE</div>
+      <button class="btn ghost wide danger" id="clearBtn">PURGE MESSAGE LOG ON NODE</button>
     </div>
   </div>
 
-  <!-- Range test -->
-  <div class="sheet hidden" id="rtSheet" role="dialog" aria-label="Range test">
+  <!-- ============================================================ range test -->
+  <div class="sheet hidden" id="rtSheet" role="dialog" aria-label="Signal scope">
     <div class="sheet-card">
-      <div class="sheet-head"><h3>Range test</h3><button class="icon-btn" data-close aria-label="Close">&times;</button></div>
-      <p class="hint">Pings the other node repeatedly. Walk away and watch signal and packet loss.</p>
+      <div class="sheet-head"><h3><span class="tag">RF</span>SIGNAL SCOPE</h3><button class="icon-btn" data-close aria-label="Close">✕</button></div>
+      <p class="hint">Continuous ping to the remote node. Walk away and watch signal strength and packet loss.</p>
       <div class="rt-controls">
         <select id="rtInterval">
-          <option value="500">Every 0.5 s</option>
-          <option value="1000" selected>Every 1 s</option>
-          <option value="2000">Every 2 s</option>
-          <option value="5000">Every 5 s</option>
+          <option value="500">PING / 0.5 s</option>
+          <option value="1000" selected>PING / 1 s</option>
+          <option value="2000">PING / 2 s</option>
+          <option value="5000">PING / 5 s</option>
         </select>
-        <button class="btn primary" id="rtStartBtn">Start</button>
+        <button class="btn primary" id="rtStartBtn">ENGAGE</button>
       </div>
       <div class="stats">
-        <div class="stat"><span id="rtSent">0</span><label>Sent</label></div>
-        <div class="stat"><span id="rtRecv">0</span><label>Replies</label></div>
-        <div class="stat"><span id="rtLoss">0%</span><label>Loss</label></div>
+        <div class="stat"><span id="rtSent">0</span><label>TX</label></div>
+        <div class="stat"><span id="rtRecv">0</span><label>RX</label></div>
+        <div class="stat"><span id="rtLoss">0%</span><label>LOSS</label></div>
         <div class="stat"><span id="rtRssi">--</span><label>RSSI dBm</label></div>
         <div class="stat"><span id="rtSnr">--</span><label>SNR dB</label></div>
         <div class="stat"><span id="rtRtt">--</span><label>RTT ms</label></div>
       </div>
-      <canvas id="rtChart" height="120"></canvas>
+      <canvas id="rtChart" height="140"></canvas>
       <div class="rt-log" id="rtLog"></div>
     </div>
   </div>
 
-  <!-- Restart overlay -->
+  <!-- ============================================================ overlays -->
   <div class="overlay hidden" id="restartOverlay">
     <div class="overlay-card">
-      <div class="spinner"></div>
-      <h3>Node is restarting</h3>
+      <div class="radar small"><div class="sweep"></div><i></i><i></i></div>
+      <h3>NODE REBOOTING</h3>
       <p id="restartText">Reconnect this phone to the node's Wi-Fi if it doesn't reconnect by itself.</p>
     </div>
   </div>

@@ -1,6 +1,6 @@
-// Offline Messenger web client. Talks to the node over the WebSocket API
-// described in docs/protocol.md. The node is the source of truth for the chat
-// history; this page only renders it.
+// Offline Messenger web client // ground-station UI.
+// Talks to the node over the WebSocket API described in docs/protocol.md.
+// The node is the source of truth for the chat history; this page renders it.
 (() => {
   "use strict";
 
@@ -27,30 +27,48 @@
     set beep(v) { localStorage.setItem("om-beep", v ? "1" : "0"); },
   };
 
-  // ------------------------------------------------------------------ helpers
-  const fmtTime = (ts) => (ts ? new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
-  const fmtDay = (ts) => {
-    if (!ts) return "Earlier";
+  // ------------------------------------------------------------------ formatting
+  const pad = (n) => String(n).padStart(2, "0");
+  const fmtTime = (ts) => {
+    if (!ts) return "--:--:--";
     const d = new Date(ts);
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  };
+  const fmtDay = (ts) => {
+    if (!ts) return "EARLIER · TIME UNSYNCED";
+    const d = new Date(ts);
+    const iso = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     const t = new Date();
-    if (d.toDateString() === t.toDateString()) return "Today";
+    if (d.toDateString() === t.toDateString()) return `${iso} · TODAY`;
     t.setDate(t.getDate() - 1);
-    if (d.toDateString() === t.toDateString()) return "Yesterday";
-    return d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+    if (d.toDateString() === t.toDateString()) return `${iso} · YESTERDAY`;
+    return iso;
   };
   const fmtAgo = (ms) => {
-    if (ms == null || ms < 0) return "never";
+    if (ms == null || ms < 0) return "NEVER";
     const s = Math.round(ms / 1000);
-    if (s < 3) return "just now";
-    if (s < 60) return `${s}s ago`;
-    if (s < 3600) return `${Math.round(s / 60)} min ago`;
-    return `${Math.round(s / 3600)} h ago`;
+    if (s < 3) return "NOW";
+    if (s < 60) return `T-${s}s`;
+    if (s < 3600) return `T-${Math.round(s / 60)}m`;
+    return `T-${Math.round(s / 3600)}h`;
   };
   const fmtUptime = (u) => {
-    const d = Math.floor(u / 86400), h = Math.floor((u % 86400) / 3600), m = Math.floor((u % 3600) / 60);
-    return (d ? `${d}d ` : "") + `${h}h ${m}m`;
+    const d = Math.floor(u / 86400), h = Math.floor((u % 86400) / 3600), m = Math.floor((u % 3600) / 60), s = u % 60;
+    return d ? `${d}d ${pad(h)}h` : `${pad(h)}:${pad(m)}:${pad(s)}`;
   };
-  const peerName = () => state.status?.peer?.name || (state.info ? `Node ${state.info.node.peer}` : "Other node");
+  const callsign = (name) => {
+    const words = (name || "?").trim().split(/\s+/);
+    if (words.length > 1 && /^\d+$/.test(words[words.length - 1])) return (words[0][0] + words[words.length - 1]).toUpperCase().slice(0, 3);
+    if (words.length > 1) return (words[0][0] + words[1][0]).toUpperCase();
+    return words[0].slice(0, 2).toUpperCase();
+  };
+  const linkQuality = (rssi) => (rssi ? Math.max(0, Math.min(100, Math.round(((rssi + 95) / 65) * 100))) : 0);
+  const peerName = () => state.status?.peer?.name || (state.info ? `Node ${state.info.node.peer}` : "REMOTE");
+  const myName = () => state.info?.node?.name || "LOCAL";
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  }
 
   let toastTimer = null;
   function toast(text) {
@@ -58,7 +76,7 @@
     t.textContent = text;
     t.classList.remove("hidden");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.add("hidden"), 3000);
+    toastTimer = setTimeout(() => t.classList.add("hidden"), 3200);
   }
 
   function send(obj) {
@@ -73,46 +91,38 @@
   const chat = $("chat");
   const list = $("messages");
 
-  const ICONS = {
-    clock: '<svg class="tick" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2"/></svg>',
-    one: '<svg class="tick" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
-    two: '<svg class="tick ok" viewBox="0 0 24 24"><path d="M2.5 12.5L7 17l9.5-9.5M10.5 15.5L12 17l9.5-9.5"/></svg>',
-    warn: '<svg class="tick" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.2v.3"/></svg>',
+  const ICON = {
+    clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2"/></svg>',
+    one: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    two: '<svg viewBox="0 0 24 24"><path d="M2.5 12.5L7 17l9.5-9.5M10.5 15.5L12 17l9.5-9.5"/></svg>',
+    warn: '<svg viewBox="0 0 24 24"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17v.3"/></svg>',
   };
 
-  function metaHtml(m) {
-    const time = `<span>${fmtTime(m.ts)}</span>`;
-    if (!m.out) return time;
+  function statusHtml(m) {
     switch (m.st) {
-      case "pending":   return time + ICONS.clock;
-      case "queued":    return `<span class="state">Waiting for ${escapeHtml(peerName())}</span>` + time + ICONS.clock;
-      case "sending":   return time + ICONS.one;
-      case "delivered": return time + ICONS.two;
-      case "failed":    return `<span>Not delivered · tap to retry</span>` + ICONS.warn;
+      case "pending":   return `<span class="st tx">${ICON.clock}UPLINKING</span>`;
+      case "queued":    return `<span class="st wait">${ICON.clock}HOLD · NO LINK</span>`;
+      case "sending":   return `<span class="st tx">${ICON.one}TX</span>`;
+      case "delivered": return `<span class="st ack">${ICON.two}ACK</span>`;
+      case "failed":    return `<span class="st err">${ICON.warn}NO ACK · TAP TO RETRY</span>`;
     }
-    return time;
-  }
-
-  function escapeHtml(s) {
-    return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    return "";
   }
 
   function buildBubble(m, animate) {
     const div = document.createElement("div");
     div.className = `msg ${m.out ? "mine" : "theirs"} ${m.st}` + (animate ? " new" : "");
     div.dataset.key = m.key;
-    const text = document.createElement("div");
-    text.textContent = m.text;
-    const meta = document.createElement("div");
-    meta.className = "meta";
-    meta.innerHTML = metaHtml(m);
-    if (!m.out && m.rssi) meta.title = `${m.rssi} dBm`;
-    div.append(text, meta);
+    const hdr = m.out
+      ? `<span>▲ UPLINK</span><span>${escapeHtml(myName())}</span>`
+      : `<span>▼ DOWNLINK</span><span>${escapeHtml(peerName())}</span>`;
+    const meta = m.out
+      ? `${statusHtml(m)}<span>${fmtTime(m.ts)}</span>`
+      : `<span>${fmtTime(m.ts)}</span>` + (m.rssi ? `<span>${m.rssi} dBm</span>` : "") + (m.snr ? `<span>SNR ${m.snr}</span>` : "");
+    div.innerHTML = `<div class="hdr">${hdr}</div><div class="body"></div><div class="meta">${meta}</div>`;
+    div.querySelector(".body").textContent = m.text;
     if (m.out && m.st === "failed") {
-      div.onclick = () => {
-        if (m.id) send({ t: "retry", id: m.id });
-        else resendTemp(m);
-      };
+      div.onclick = () => (m.id ? send({ t: "retry", id: m.id }) : resendTemp(m));
     }
     return div;
   }
@@ -160,17 +170,14 @@
   chat.addEventListener("scroll", () => { if (nearBottom()) $("newPill").classList.add("hidden"); });
   $("newPill").onclick = () => scrollToBottom(true);
 
-  function normalize(m) {
-    return { ...m, key: "m" + m.id };
-  }
+  const normalize = (m) => ({ ...m, key: "m" + m.id });
 
   function upsertMessage(raw, ref) {
     const m = normalize(raw);
     if (ref != null && state.temps.has(ref)) {
       const temp = state.temps.get(ref);
       state.temps.delete(ref);
-      const node = list.querySelector(`[data-key="${temp.key}"]`);
-      if (node) node.remove();
+      list.querySelector(`[data-key="${temp.key}"]`)?.remove();
     }
     const existing = state.byId.get(m.id);
     if (existing) {
@@ -188,24 +195,26 @@
     if (!m.out) notify();
   }
 
-  // ------------------------------------------------------------------ sound
+  // ------------------------------------------------------------------ audio alert
   let audio = null;
   function notify() {
-    if (navigator.vibrate) navigator.vibrate(50);
+    if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
     if (!prefs.beep) return;
     try {
       audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-      const o = audio.createOscillator(), g = audio.createGain();
-      o.type = "sine";
-      o.frequency.setValueAtTime(880, audio.currentTime);
-      o.frequency.setValueAtTime(1320, audio.currentTime + 0.08);
-      g.gain.setValueAtTime(0.0001, audio.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.15, audio.currentTime + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.25);
-      o.connect(g).connect(audio.destination);
-      o.start();
-      o.stop(audio.currentTime + 0.26);
-    } catch (e) { /* audio not available */ }
+      const t = audio.currentTime;
+      [0, 0.09].forEach((dt, i) => {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.type = "square";
+        o.frequency.setValueAtTime(i ? 1760 : 1320, t + dt);
+        g.gain.setValueAtTime(0.0001, t + dt);
+        g.gain.exponentialRampToValueAtTime(0.05, t + dt + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dt + 0.07);
+        o.connect(g).connect(audio.destination);
+        o.start(t + dt);
+        o.stop(t + dt + 0.08);
+      });
+    } catch (e) { /* audio unavailable */ }
   }
 
   // ------------------------------------------------------------------ composer
@@ -217,25 +226,29 @@
     const over = n > state.maxText;
     sendBtn.disabled = !state.connected || n === 0 || over;
     const c = $("counter");
-    c.textContent = n > state.maxText - 40 ? `${n}/${state.maxText}` : "";
+    c.textContent = n > state.maxText - 40 ? `${n}/${state.maxText} B` : "";
     c.classList.toggle("over", over);
     input.style.height = "auto";
-    input.style.height = Math.min(input.scrollHeight + 2, 130) + "px";  // +2 = top/bottom border
-    input.style.overflowY = input.scrollHeight + 2 > 130 ? "auto" : "hidden";
+    input.style.height = Math.min(input.scrollHeight, 130) + "px";
+    input.style.overflowY = input.scrollHeight > 130 ? "auto" : "hidden";
   }
 
-  let refCounter = 0;
+  // Correlation id for the optimistic bubble. Must fit in uint32: the firmware
+  // stores and echoes it as an integer (a large double came back rounded and
+  // left a duplicate "not delivered" bubble).
+  const newRef = () => 1 + Math.floor(Math.random() * 0x7ffffffe);
+
   function sendMessage() {
     const text = input.value.trim();
     if (!text || byteLen(text) > state.maxText || !state.connected) return;
-    const ref = Date.now() * 100 + (refCounter++ % 100);
+    const ref = newRef();
     const temp = { key: "t" + ref, ref, out: true, st: "pending", text, ts: Date.now() };
     state.temps.set(ref, temp);
     appendBubble(temp, true);
     updateEmpty();
     scrollToBottom(true);
     if (!send({ t: "send", ref, text })) markTempFailed(ref);
-    setTimeout(() => { if (state.temps.get(ref) === temp) markTempFailed(ref); }, 5000);
+    setTimeout(() => { if (state.temps.get(ref) === temp && temp.st === "pending") markTempFailed(ref); }, 6000);
     input.value = "";
     updateComposer();
     input.focus();
@@ -263,40 +276,57 @@
     }
   });
 
-  // ------------------------------------------------------------------ status / header
-  function setBars(rssi, online) {
-    let lit = 0;
-    if (online && rssi) lit = rssi > -55 ? 4 : rssi > -67 ? 3 : rssi > -80 ? 2 : 1;
-    [...$("signalBars").children].forEach((b, i) => b.classList.toggle("lit", i < lit));
+  // ------------------------------------------------------------------ header + telemetry
+  function setMeter(rssi, online) {
+    const q = online ? linkQuality(rssi) : 0;
+    const lit = online && rssi ? Math.max(1, Math.ceil(q / 20)) : 0;
+    const meter = $("signalBars");
+    [...meter.children].forEach((b, i) => b.classList.toggle("lit", i < lit));
+    meter.classList.toggle("weak", lit > 0 && lit <= 2);
+  }
+
+  function setTm(id, text, cls) {
+    const el = $(id);
+    el.textContent = text;
+    el.className = cls || "";
   }
 
   function renderHeader() {
     const dot = $("peerDot");
+    const viz = $("linkViz");
     const statusText = $("peerStatus");
     if (!state.connected) {
       dot.className = "dot";
-      statusText.textContent = state.restarting ? "Node restarting…" : "Not connected to your node";
-      setBars(0, false);
+      viz.setAttribute("class", "linkviz");
+      statusText.textContent = state.restarting ? "NODE REBOOTING…" : "NO UPLINK TO LOCAL NODE";
+      setMeter(0, false);
+      ["tmRssi", "tmSnr", "tmQ"].forEach((id) => setTm(id, "---"));
       return;
     }
     const s = state.status;
     if (!s) return;
     const p = s.peer;
     $("peerName").textContent = p.name;
-    $("peerAvatar").textContent = (p.name.trim()[0] || "?").toUpperCase();
+    $("peerAvatar").firstElementChild.textContent = callsign(p.name);
     dot.className = "dot " + (p.online ? "on" : "off");
-    if (p.online) {
-      statusText.textContent = `Online · ${state.info.transport}` + (p.rssi ? ` · ${p.rssi} dBm` : "");
-    } else if (p.ago < 0) {
-      statusText.textContent = "Not seen yet · messages will wait";
-    } else {
-      statusText.textContent = `Offline · last seen ${fmtAgo(p.ago)}`;
-    }
-    setBars(p.rssi, p.online);
+    viz.setAttribute("class", "linkviz " + (p.online ? "up" : "down"));
+    if (p.online) statusText.textContent = `LINK UP · ${state.info.transport}`;
+    else if (p.ago < 0) statusText.textContent = "NOT ACQUIRED · TX WILL HOLD";
+    else statusText.textContent = `LINK LOST · LAST ${fmtAgo(p.ago)}`;
+    setMeter(p.rssi, p.online);
 
-    // details sheet
+    const q = linkQuality(p.rssi);
+    const qc = !p.online ? "bad" : q >= 60 ? "good" : q >= 30 ? "warn" : "bad";
+    setTm("tmRssi", p.online && p.rssi != null ? `${p.rssi} dBm` : "---", p.online ? qc : "bad");
+    setTm("tmSnr", p.online && p.snr != null ? `${p.snr} dB` : "---");
+    setTm("tmQ", p.online ? `${q}%` : "LOS", qc);
+    setTm("tmPend", String(s.pending), s.pending ? "warn" : "");
+    setTm("tmUp", fmtUptime(s.uptime));
+
+    // diagnostics sheet
     $("kvPeerName").textContent = p.name;
-    $("kvPeerState").textContent = p.online ? "Online" : "Offline";
+    $("kvPeerState").textContent = p.online ? "LINK UP" : "LINK LOST";
+    $("kvPeerState").className = p.online ? "good" : "bad";
     $("kvRssi").textContent = p.rssi != null ? `${p.rssi} dBm` + (p.snr != null ? ` · SNR ${p.snr} dB` : "") : "--";
     $("kvAgo").textContent = fmtAgo(p.ago);
     $("kvPending").textContent = s.pending;
@@ -304,33 +334,39 @@
     $("kvHeap").textContent = `${Math.round(s.heap / 1024)} KB`;
     $("kvUptime").textContent = fmtUptime(s.uptime);
 
-    const rtRunning = !!s.rt;
-    if (rtRunning !== rt.running) rt.setRunning(rtRunning, false);
+    if (!!s.rt !== rt.running) rt.setRunning(!!s.rt, false);
   }
 
   function renderInfo() {
     const i = state.info;
+    const mhz = (i.freq / 1e6).toFixed(i.freq % 1e6 ? 1 : 0);
     $("kvNode").textContent = i.node.name;
     $("kvAddr").textContent = `${i.node.addr} → ${i.node.peer}`;
     $("kvTransport").textContent = i.transport;
-    $("kvFreq").textContent = (i.freq / 1e6).toFixed(i.freq % 1e6 ? 1 : 0) + " MHz";
+    $("kvFreq").textContent = `${mhz} MHz`;
     $("kvNet").textContent = i.node.net;
     $("kvSsid").textContent = i.node.ssid;
     $("kvFw").textContent = "v" + i.fw;
+    setTm("tmFreq", `${mhz} MHz`);
     $("chField").classList.toggle("hidden", i.transport !== "ESP-NOW");
   }
 
-  function setBanner(text, kind) {
+  setInterval(() => {
+    const d = new Date();
+    $("tmClock").textContent = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+  }, 1000);
+
+  function setBanner(text) {
     const b = $("banner");
     if (!text) { b.classList.add("hidden"); return; }
     b.textContent = text;
-    b.className = "banner" + (kind ? " " + kind : "");
+    b.classList.remove("hidden");
   }
 
   function setConnected(on) {
     state.connected = on;
     input.disabled = !on;
-    input.placeholder = on ? "Message" : "Not connected to your node";
+    input.placeholder = on ? "Compose transmission" : "No uplink to local node";
     updateComposer();
     renderHeader();
   }
@@ -348,7 +384,7 @@
     ws.onclose = () => {
       if (state.ws !== ws) return;
       setConnected(false);
-      if (!state.restarting) setBanner("Connection to your node lost. Reconnecting…");
+      if (!state.restarting) setBanner("⚠ Uplink to local node lost · reconnecting");
       setTimeout(connect, retryDelay);
       retryDelay = Math.min(retryDelay * 1.6, 4000);
     };
@@ -367,7 +403,7 @@
         if (state.restarting) {
           state.restarting = false;
           $("restartOverlay").classList.add("hidden");
-          toast("Node restarted with new settings");
+          toast("Node back online with new config");
         }
         renderInfo();
         setConnected(true);
@@ -388,11 +424,13 @@
         upsertMessage(msg.m, msg.ref);
         break;
 
-      case "status":
+      case "status": {
+        const prevName = state.status?.peer?.name;
         state.status = msg;
         renderHeader();
-        state.messages.forEach((m) => { if (m.st === "queued") replaceBubble(m); });
+        if (prevName !== msg.peer.name) renderAll();  // callsign appears in every bubble header
         break;
+      }
 
       case "cleared":
         state.messages = [];
@@ -416,8 +454,7 @@
       case "settings_saved":
         state.restarting = true;
         closeSheets();
-        $("restartText").textContent =
-          `If this phone doesn't reconnect by itself, join the Wi-Fi “${msg.ssid}” again.`;
+        $("restartText").textContent = `If this phone doesn't reconnect by itself, join the Wi-Fi “${msg.ssid}” again.`;
         $("restartOverlay").classList.remove("hidden");
         break;
 
@@ -449,7 +486,7 @@
 
   // ------------------------------------------------------------------ settings form
   const sCh = $("sCh");
-  for (let c = 1; c <= 13; c++) sCh.add(new Option(`Channel ${c}`, c));
+  for (let c = 1; c <= 13; c++) sCh.add(new Option(`CH ${c} · ${2407 + c * 5}`, c));
 
   function fillSettings(s) {
     $("sName").value = s.name;
@@ -469,7 +506,7 @@
 
   function showSettingsError(text) {
     const el = $("settingsError");
-    el.textContent = text;
+    el.textContent = "✕ " + text;
     el.classList.remove("hidden");
   }
 
@@ -477,9 +514,9 @@
     e.preventDefault();
     const open = $("sOpen").checked;
     const pass = $("sPass").value;
-    if (!open && pass && pass.length < 8) return showSettingsError("Wi-Fi password needs at least 8 characters");
+    if (!open && pass && pass.length < 8) return showSettingsError("Passphrase needs at least 8 characters");
     if (!open && !pass && $("sPass").placeholder.startsWith("None")) {
-      return showSettingsError("Enter a Wi-Fi password, or turn on Open network");
+      return showSettingsError("Enter a passphrase, or enable Open network");
     }
     send({
       t: "save_settings",
@@ -496,23 +533,23 @@
   };
 
   $("clearBtn").onclick = () => {
-    if (!confirm("Delete the chat history stored on this node? Undelivered messages are cancelled.")) return;
+    if (!confirm("Purge the message log stored on this node? Undelivered messages are cancelled.")) return;
     send({ t: "clear" });
     closeSheets();
   };
 
-  // ------------------------------------------------------------------ range test
+  // ------------------------------------------------------------------ signal scope (range test)
   const rt = {
-    running: false, sent: 0, recv: 0, points: [],
+    running: false, sent: 0, recv: 0, lost: 0, points: [],
     btn: $("rtStartBtn"), log: $("rtLog"), canvas: $("rtChart"),
 
     setRunning(on, reset) {
       this.running = on;
       if (on && reset) {
-        this.sent = 0; this.recv = 0; this.points = []; this.log.innerHTML = "";
+        this.sent = 0; this.recv = 0; this.lost = 0; this.points = []; this.log.innerHTML = "";
         ["rtRssi", "rtSnr", "rtRtt"].forEach((id) => { $(id).textContent = "--"; });
       }
-      this.btn.textContent = on ? "Stop" : "Start";
+      this.btn.textContent = on ? "DISENGAGE" : "ENGAGE";
       this.btn.classList.toggle("stop", on);
       this.update();
       this.draw();
@@ -531,6 +568,7 @@
       while (this.log.children.length > 80) this.log.lastChild.remove();
     },
     event(m) {
+      const t = fmtTime(Date.now());
       if (m.ev === "sent") this.sent = m.seq;
       else if (m.ev === "result") {
         this.recv++;
@@ -538,10 +576,11 @@
         $("rtRssi").textContent = m.rssi;
         $("rtSnr").textContent = m.snr;
         $("rtRtt").textContent = m.rtt;
-        this.line(`#${m.seq}  ${m.rssi} dBm  SNR ${m.snr}  ${m.rtt} ms`, "ok");
+        this.line(`${t}  PONG #${String(m.seq).padStart(4, "0")}  ${m.rssi} dBm  SNR ${m.snr}  RTT ${m.rtt} ms`, "ok");
       } else if (m.ev === "timeout") {
+        this.lost++;
         this.points.push(null);
-        this.line(`#${m.seq}  no reply`, "bad");
+        this.line(`${t}  LOST #${String(m.seq).padStart(4, "0")}`, "bad");
       }
       if (this.points.length > 300) this.points.shift();
       this.update();
@@ -550,12 +589,12 @@
     update() {
       $("rtSent").textContent = this.sent;
       $("rtRecv").textContent = this.recv;
-      const done = this.recv + this.points.filter((p) => p == null).length;
-      $("rtLoss").textContent = done ? Math.round((1 - this.recv / done) * 100) + "%" : "0%";
+      const done = this.recv + this.lost;
+      $("rtLoss").textContent = done ? Math.round((this.lost / done) * 100) + "%" : "0%";
     },
     draw() {
       const c = this.canvas, dpr = window.devicePixelRatio || 1;
-      const w = c.clientWidth, h = 120;
+      const w = c.clientWidth, h = 140;
       if (!w) return;
       c.width = w * dpr;
       c.height = h * dpr;
@@ -563,35 +602,45 @@
       g.scale(dpr, dpr);
       const css = getComputedStyle(document.documentElement);
       const col = (v) => css.getPropertyValue(v).trim();
-      const lo = -100, hi = -20;
-      const y = (v) => h - 10 - ((v - lo) / (hi - lo)) * (h - 20);
-      g.strokeStyle = col("--line");
-      g.fillStyle = col("--muted");
-      g.font = "10px system-ui";
+      const lo = -100, hi = -20, x0 = 34;
+      const y = (v) => h - 12 - ((v - lo) / (hi - lo)) * (h - 24);
+
+      g.font = "10px " + col("--mono");
       g.lineWidth = 1;
-      [-40, -60, -80].forEach((v) => {
-        g.beginPath(); g.moveTo(28, y(v)); g.lineTo(w, y(v)); g.stroke();
+      for (let x = x0; x < w; x += 24) { g.strokeStyle = col("--line"); g.beginPath(); g.moveTo(x, 6); g.lineTo(x, h - 6); g.stroke(); }
+      [-30, -50, -70, -90].forEach((v) => {
+        g.strokeStyle = col("--line-2");
+        g.beginPath(); g.moveTo(x0, y(v)); g.lineTo(w, y(v)); g.stroke();
+        g.fillStyle = col("--dim");
         g.fillText(v, 4, y(v) + 3);
       });
+
       const pts = this.points.slice(-60);
-      if (!pts.length) return;
-      const x0 = 30, step = (w - x0 - 4) / Math.max(pts.length - 1, 1);
-      g.strokeStyle = col("--accent");
+      if (!pts.length) {
+        g.fillStyle = col("--dim");
+        g.fillText("NO SIGNAL DATA · ENGAGE TO BEGIN", x0 + 8, h / 2);
+        return;
+      }
+      const step = (w - x0 - 6) / Math.max(pts.length - 1, 1);
+      const cyan = col("--signal");
+      g.strokeStyle = cyan;
       g.lineWidth = 2;
-      g.beginPath();
-      let pen = false;
+            g.beginPath();
+      let pen = false, lastX = 0, lastY = 0;
       pts.forEach((v, i) => {
         const x = x0 + i * step;
-        if (v == null) {
-          pen = false;
-          g.save(); g.fillStyle = col("--danger"); g.fillRect(x - 1.5, h - 9, 3, 6); g.restore();
-          return;
-        }
+        if (v == null) { pen = false; return; }
         const yy = y(Math.max(lo, Math.min(hi, v)));
         if (pen) g.lineTo(x, yy); else g.moveTo(x, yy);
-        pen = true;
+        pen = true; lastX = x; lastY = yy;
       });
       g.stroke();
+            pts.forEach((v, i) => {
+        if (v != null) return;
+        g.fillStyle = col("--err");
+        g.fillRect(x0 + i * step - 1.5, h - 10, 3, 6);
+      });
+      if (pen) { g.fillStyle = cyan; g.beginPath(); g.arc(lastX, lastY, 3, 0, Math.PI * 2); g.fill(); }
     },
   };
   rt.btn.onclick = () => rt.toggle();

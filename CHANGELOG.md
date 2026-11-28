@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.1.0 (2026-11-28)
+
+### Fixed
+- Every sent message showed twice (a delivered copy plus a "not delivered" ghost). The client's
+  correlation id was echoed back by the node as a rounded double and never matched. It is now a uint32
+  end to end, and the UI simulator mimics the firmware so this can't hide again.
+
+### Changed
+- New ground-station UI with its own visual identity: warm graphite, amber phosphor, bone and sage,
+  no glow. Telemetry strip (RSSI, SNR, link quality, frequency, TX queue, uptime, UTC), animated
+  link indicator, uplink/downlink headers with callsigns, hazard-striped hold state, signal scope.
+- Larger, heavier type throughout for readability (16 px base, 16.5 px messages).
+
 ## 2.0.0 (2026-11-28)
 
 Complete redesign of the firmware, UI and docs.

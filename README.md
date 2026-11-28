@@ -8,7 +8,7 @@ Each phone connects to its own ESP32's Wi-Fi hotspot and opens a chat page. The 
  Phone A ──Wi-Fi──▶ ESP32 node 1  ◀── ESP-NOW / LoRa radio ──▶  ESP32 node 2 ◀──Wi-Fi── Phone B
 ```
 
-![Firmware build](https://img.shields.io/badge/firmware-v2.0.0-2fb67c) ![Platform](https://img.shields.io/badge/platform-ESP32-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey)
+![Firmware build](https://img.shields.io/badge/firmware-v2.1.0-ffad1f) ![Platform](https://img.shields.io/badge/platform-ESP32-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 ---
 
@@ -22,7 +22,7 @@ Each phone connects to its own ESP32's Wi-Fi hotspot and opens a chat page. The 
 - **Live presence.** Online/offline status, signal strength bars, and the other node's display name.
 - **Settings in the browser.** Display name, addresses, network ID, radio channel, Wi-Fi name and password, and buzzer. Stored on the board, so **one firmware works for both nodes**.
 - **Range test.** Continuous ping with RSSI, SNR, round-trip time, packet loss and a live graph.
-- **Phone-friendly UI.** Dark and light mode, works offline, and opens automatically when you join the Wi-Fi.
+- **Ground-station UI.** Telemetry strip, uplink/downlink log, signal scope. Large, readable type; works offline and opens automatically when you join the Wi-Fi.
 - **USB serial console.** Chat and run commands from a PC with no phone needed.
 - **Optional extras.** RGB status LED and buzzer.
 

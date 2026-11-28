@@ -20,7 +20,7 @@
       setTimeout(() => {
         this.readyState = 1;
         this.onopen && this.onopen();
-        this.emit({ t: "init", fw: "2.0.0", transport: "ESP-NOW", freq: 2412000000, maxText: 200,
+        this.emit({ t: "init", fw: "2.1.0", transport: "ESP-NOW", freq: 2412000000, maxText: 200,
           node: { name: settings.name, addr: 1, peer: 2, net: 18, ssid: settings.ssid } });
         this.emit({ t: "history", first: true, done: true, msgs: history });
         this.status();
@@ -37,7 +37,7 @@
       if (m.t === "send") {
         const msg = { id: nextId++, out: true, st: "queued", text: m.text, ts: Date.now() };
         history.push(msg);
-        this.emit({ t: "msg", ref: m.ref, m: msg });
+        this.emit({ t: "msg", ref: m.ref >>> 0, m: msg });  // firmware echoes ref as uint32
         setTimeout(() => { msg.st = "sending"; this.emit({ t: "msg", m: msg }); }, 150);
         setTimeout(() => {
           msg.st = m.text.toLowerCase().includes("fail") ? "failed" : "delivered";

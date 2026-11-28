@@ -8,159 +8,186 @@ const char INDEX_HTML[] PROGMEM = R"RAWLITERAL(
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#0f1720">
-<title>Offline Messenger</title>
+<meta name="theme-color" content="#04070c">
+<title>Offline Messenger // Ground Station</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <div id="app">
 
+  <!-- ============================================================ header -->
   <header class="topbar">
     <button class="peer" id="peerBtn" aria-label="Link details">
-      <div class="avatar" id="peerAvatar">?</div>
+      <div class="callsign" id="peerAvatar"><span>--</span></div>
       <div class="peer-text">
-        <div class="peer-name" id="peerName">Offline Messenger</div>
-        <div class="peer-status"><span class="dot" id="peerDot"></span><span id="peerStatus">Connecting to your node…</span></div>
+        <div class="peer-name"><span class="chev">◢</span><span id="peerName">ACQUIRING</span></div>
+        <div class="peer-status"><span class="dot" id="peerDot"></span><span id="peerStatus">SEARCHING FOR NODE…</span></div>
       </div>
     </button>
     <div class="top-actions">
-      <div class="bars" id="signalBars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <button class="icon-btn" id="rtBtn" aria-label="Range test" title="Range test">
-        <svg viewBox="0 0 24 24"><path d="M4.5 17.5a10.5 10.5 0 0 1 15 0M7.8 14.6a6 6 0 0 1 8.4 0M11 12.1a2 2 0 0 1 2 0"/><circle cx="12" cy="18" r="1.2"/></svg>
+      <svg class="linkviz" id="linkViz" viewBox="0 0 64 24" aria-hidden="true">
+        <circle cx="6" cy="12" r="3.2" class="lv-node"/>
+        <path d="M11 12 H53" class="lv-beam"/>
+        <path d="M11 12 H53" class="lv-pulse"/>
+        <circle cx="58" cy="12" r="3.2" class="lv-node lv-far"/>
+      </svg>
+      <div class="meter" id="signalBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <button class="icon-btn" id="rtBtn" aria-label="Signal scope" title="Signal scope">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12L18.4 5.6"/><circle cx="12" cy="12" r="1.2" class="fill"/></svg>
       </button>
-      <button class="icon-btn" id="settingsBtn" aria-label="Settings" title="Settings">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      <button class="icon-btn" id="settingsBtn" aria-label="System config" title="System config">
+        <svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
       </button>
     </div>
   </header>
 
+  <!-- ============================================================ telemetry strip -->
+  <div class="telemetry" id="telemetry">
+    <div class="tm"><label>RSSI</label><b id="tmRssi">---</b></div>
+    <div class="tm"><label>SNR</label><b id="tmSnr">---</b></div>
+    <div class="tm"><label>LINK Q</label><b id="tmQ">---</b></div>
+    <div class="tm"><label>FREQ</label><b id="tmFreq">---</b></div>
+    <div class="tm"><label>TX Q</label><b id="tmPend">-</b></div>
+    <div class="tm"><label>UPTIME</label><b id="tmUp">--</b></div>
+    <div class="tm"><label>UTC</label><b id="tmClock">--:--:--</b></div>
+  </div>
+
   <div class="banner hidden" id="banner"></div>
 
+  <!-- ============================================================ chat -->
   <main id="chat" aria-live="polite">
     <div class="empty hidden" id="empty">
-      <div class="empty-icon"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg></div>
-      <h2>No messages yet</h2>
-      <p>Messages travel node-to-node by radio.<br>No internet or SIM card needed.</p>
+      <div class="radar"><div class="sweep"></div><i></i><i></i><i></i></div>
+      <h2>CHANNEL CLEAR</h2>
+      <p>No transmissions logged.<br>Messages travel node-to-node by radio. No internet, no SIM.</p>
     </div>
-    <div class="loading" id="loading"><span></span><span></span><span></span></div>
+    <div class="loading" id="loading">
+      <div class="radar small"><div class="sweep"></div><i></i><i></i></div>
+      <p>ESTABLISHING UPLINK<span class="ell"></span></p>
+    </div>
     <div id="messages"></div>
   </main>
 
-  <button class="new-pill hidden" id="newPill">New messages ↓</button>
+  <button class="new-pill hidden" id="newPill">▼ INCOMING</button>
 
+  <!-- ============================================================ composer -->
   <footer class="composer">
-    <textarea id="msgInput" rows="1" placeholder="Message" maxlength="600" enterkeyhint="send" disabled></textarea>
-    <button id="sendBtn" class="send-btn" aria-label="Send" disabled>
+    <div class="prompt">
+      <span class="caret">&gt;</span>
+      <textarea id="msgInput" rows="1" placeholder="Compose transmission" maxlength="600" enterkeyhint="send" disabled></textarea>
+      <div class="counter" id="counter"></div>
+    </div>
+    <button id="sendBtn" class="send-btn" aria-label="Transmit" disabled>
       <svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"/></svg>
+      <span>TX</span>
     </button>
-    <div class="counter" id="counter"></div>
   </footer>
 
-  <!-- Link details -->
+  <!-- ============================================================ link details -->
   <div class="sheet hidden" id="infoSheet" role="dialog" aria-label="Link details">
     <div class="sheet-card">
-      <div class="sheet-head"><h3>Link details</h3><button class="icon-btn" data-close aria-label="Close">&times;</button></div>
-      <div class="section-label">Other node</div>
+      <div class="sheet-head"><h3><span class="tag">SYS</span>LINK DIAGNOSTICS</h3><button class="icon-btn" data-close aria-label="Close">✕</button></div>
+      <div class="section-label">REMOTE NODE</div>
       <dl class="kv">
-        <dt>Name</dt><dd id="kvPeerName">--</dd>
-        <dt>Status</dt><dd id="kvPeerState">--</dd>
-        <dt>Signal</dt><dd id="kvRssi">--</dd>
-        <dt>Last heard</dt><dd id="kvAgo">--</dd>
+        <dt>CALLSIGN</dt><dd id="kvPeerName">--</dd>
+        <dt>STATUS</dt><dd id="kvPeerState">--</dd>
+        <dt>SIGNAL</dt><dd id="kvRssi">--</dd>
+        <dt>LAST CONTACT</dt><dd id="kvAgo">--</dd>
       </dl>
-      <div class="section-label">This node</div>
+      <div class="section-label">LOCAL NODE</div>
       <dl class="kv">
-        <dt>Name</dt><dd id="kvNode">--</dd>
-        <dt>Address</dt><dd id="kvAddr">--</dd>
-        <dt>Radio</dt><dd id="kvTransport">--</dd>
-        <dt>Frequency</dt><dd id="kvFreq">--</dd>
-        <dt>Network ID</dt><dd id="kvNet">--</dd>
-        <dt>Wi-Fi</dt><dd id="kvSsid">--</dd>
-        <dt>Undelivered</dt><dd id="kvPending">--</dd>
-        <dt>Phones connected</dt><dd id="kvClients">--</dd>
-        <dt>Free memory</dt><dd id="kvHeap">--</dd>
-        <dt>Uptime</dt><dd id="kvUptime">--</dd>
-        <dt>Firmware</dt><dd id="kvFw">--</dd>
+        <dt>CALLSIGN</dt><dd id="kvNode">--</dd>
+        <dt>ADDRESS</dt><dd id="kvAddr">--</dd>
+        <dt>RADIO</dt><dd id="kvTransport">--</dd>
+        <dt>FREQUENCY</dt><dd id="kvFreq">--</dd>
+        <dt>NETWORK ID</dt><dd id="kvNet">--</dd>
+        <dt>HOTSPOT</dt><dd id="kvSsid">--</dd>
+        <dt>TX QUEUE</dt><dd id="kvPending">--</dd>
+        <dt>OPERATORS</dt><dd id="kvClients">--</dd>
+        <dt>FREE HEAP</dt><dd id="kvHeap">--</dd>
+        <dt>UPTIME</dt><dd id="kvUptime">--</dd>
+        <dt>FIRMWARE</dt><dd id="kvFw">--</dd>
       </dl>
     </div>
   </div>
 
-  <!-- Settings -->
-  <div class="sheet hidden" id="settingsSheet" role="dialog" aria-label="Settings">
+  <!-- ============================================================ settings -->
+  <div class="sheet hidden" id="settingsSheet" role="dialog" aria-label="System config">
     <div class="sheet-card">
-      <div class="sheet-head"><h3>Settings</h3><button class="icon-btn" data-close aria-label="Close">&times;</button></div>
+      <div class="sheet-head"><h3><span class="tag">CFG</span>SYSTEM CONFIG</h3><button class="icon-btn" data-close aria-label="Close">✕</button></div>
 
-      <div class="section-label">This phone</div>
+      <div class="section-label">THIS TERMINAL</div>
       <label class="switch-row">
-        <span>Notification sound</span>
+        <span>Audible alert on RX</span>
         <input type="checkbox" id="prefBeep"><i class="switch"></i>
       </label>
 
       <form id="settingsForm" autocomplete="off">
-        <div class="section-label">This node</div>
-        <label class="field"><span>Display name</span><input id="sName" maxlength="24" required></label>
+        <div class="section-label">NODE IDENTITY</div>
+        <label class="field"><span>CALLSIGN / DISPLAY NAME</span><input id="sName" maxlength="24" required></label>
         <div class="row2">
-          <label class="field"><span>This node's address</span><input id="sAddr" type="number" min="1" max="254" required></label>
-          <label class="field"><span>Other node's address</span><input id="sPeer" type="number" min="1" max="254" required></label>
+          <label class="field"><span>LOCAL ADDR</span><input id="sAddr" type="number" min="1" max="254" required></label>
+          <label class="field"><span>REMOTE ADDR</span><input id="sPeer" type="number" min="1" max="254" required></label>
         </div>
         <div class="row2">
-          <label class="field"><span>Network ID</span><input id="sNet" type="number" min="1" max="255" required></label>
-          <label class="field" id="chField"><span>Radio channel</span><select id="sCh"></select></label>
+          <label class="field"><span>NETWORK ID</span><input id="sNet" type="number" min="1" max="255" required></label>
+          <label class="field" id="chField"><span>RF CHANNEL</span><select id="sCh"></select></label>
         </div>
         <p class="hint">Both nodes need the same network ID and channel, with their addresses swapped (1 ↔ 2).</p>
 
-        <div class="section-label">Wi-Fi hotspot</div>
-        <label class="field"><span>Wi-Fi name</span><input id="sSsid" maxlength="32" required></label>
-        <label class="field"><span>Wi-Fi password</span><input id="sPass" type="password" minlength="8" maxlength="63" placeholder="Unchanged"></label>
+        <div class="section-label">WI-FI HOTSPOT</div>
+        <label class="field"><span>SSID</span><input id="sSsid" maxlength="32" required></label>
+        <label class="field"><span>PASSPHRASE</span><input id="sPass" type="password" minlength="8" maxlength="63" placeholder="Unchanged"></label>
         <label class="switch-row">
-          <span>Open network (no password)</span>
+          <span>Open network (no passphrase)</span>
           <input type="checkbox" id="sOpen"><i class="switch"></i>
         </label>
         <label class="switch-row">
-          <span>Buzzer on the node</span>
+          <span>Node buzzer</span>
           <input type="checkbox" id="sSound"><i class="switch"></i>
         </label>
 
         <p class="form-error hidden" id="settingsError"></p>
-        <button class="btn primary wide" type="submit">Save and restart node</button>
+        <button class="btn primary wide" type="submit">WRITE CONFIG &amp; REBOOT</button>
       </form>
 
-      <div class="section-label">Danger zone</div>
-      <button class="btn ghost wide danger" id="clearBtn">Clear chat history on this node</button>
+      <div class="section-label danger-label">DANGER ZONE</div>
+      <button class="btn ghost wide danger" id="clearBtn">PURGE MESSAGE LOG ON NODE</button>
     </div>
   </div>
 
-  <!-- Range test -->
-  <div class="sheet hidden" id="rtSheet" role="dialog" aria-label="Range test">
+  <!-- ============================================================ range test -->
+  <div class="sheet hidden" id="rtSheet" role="dialog" aria-label="Signal scope">
     <div class="sheet-card">
-      <div class="sheet-head"><h3>Range test</h3><button class="icon-btn" data-close aria-label="Close">&times;</button></div>
-      <p class="hint">Pings the other node repeatedly. Walk away and watch signal and packet loss.</p>
+      <div class="sheet-head"><h3><span class="tag">RF</span>SIGNAL SCOPE</h3><button class="icon-btn" data-close aria-label="Close">✕</button></div>
+      <p class="hint">Continuous ping to the remote node. Walk away and watch signal strength and packet loss.</p>
       <div class="rt-controls">
         <select id="rtInterval">
-          <option value="500">Every 0.5 s</option>
-          <option value="1000" selected>Every 1 s</option>
-          <option value="2000">Every 2 s</option>
-          <option value="5000">Every 5 s</option>
+          <option value="500">PING / 0.5 s</option>
+          <option value="1000" selected>PING / 1 s</option>
+          <option value="2000">PING / 2 s</option>
+          <option value="5000">PING / 5 s</option>
         </select>
-        <button class="btn primary" id="rtStartBtn">Start</button>
+        <button class="btn primary" id="rtStartBtn">ENGAGE</button>
       </div>
       <div class="stats">
-        <div class="stat"><span id="rtSent">0</span><label>Sent</label></div>
-        <div class="stat"><span id="rtRecv">0</span><label>Replies</label></div>
-        <div class="stat"><span id="rtLoss">0%</span><label>Loss</label></div>
+        <div class="stat"><span id="rtSent">0</span><label>TX</label></div>
+        <div class="stat"><span id="rtRecv">0</span><label>RX</label></div>
+        <div class="stat"><span id="rtLoss">0%</span><label>LOSS</label></div>
         <div class="stat"><span id="rtRssi">--</span><label>RSSI dBm</label></div>
         <div class="stat"><span id="rtSnr">--</span><label>SNR dB</label></div>
         <div class="stat"><span id="rtRtt">--</span><label>RTT ms</label></div>
       </div>
-      <canvas id="rtChart" height="120"></canvas>
+      <canvas id="rtChart" height="140"></canvas>
       <div class="rt-log" id="rtLog"></div>
     </div>
   </div>
 
-  <!-- Restart overlay -->
+  <!-- ============================================================ overlays -->
   <div class="overlay hidden" id="restartOverlay">
     <div class="overlay-card">
-      <div class="spinner"></div>
-      <h3>Node is restarting</h3>
+      <div class="radar small"><div class="sweep"></div><i></i><i></i></div>
+      <h3>NODE REBOOTING</h3>
       <p id="restartText">Reconnect this phone to the node's Wi-Fi if it doesn't reconnect by itself.</p>
     </div>
   </div>
@@ -174,39 +201,30 @@ const char INDEX_HTML[] PROGMEM = R"RAWLITERAL(
 )RAWLITERAL";
 
 const char STYLE_CSS[] PROGMEM = R"RAWLITERAL(
-/* Offline Messenger UI. No external fonts or assets: everything ships in flash. */
+/* Offline Messenger // ground-station theme.
+   No external fonts or assets: everything ships in the ESP32's flash. */
 :root {
-  --bg: #0f1720;
-  --bg-2: #15202b;
-  --surface: #1c2935;
-  --line: #273646;
-  --text: #e8eef4;
-  --muted: #8a9bab;
-  --accent: #2fb67c;
-  --accent-ink: #ffffff;
-  --mine: #1d6b50;
-  --mine-ink: #ecfff5;
-  --theirs: #1e2c39;
-  --danger: #e5534b;
-  --warn: #d9a43b;
-  --radius: 18px;
-  --shadow: 0 8px 30px rgba(0, 0, 0, .35);
+  /* warm mission-control console: graphite, amber phosphor, bone, sage, oxide */
+  --bg: #0e0d0b;
+  --bg-2: #141210;
+  --panel: #1a1815;
+  --panel-2: #221f1b;
+  --line: #2b2722;
+  --line-2: #3e3830;
+  --text: #ece4d3;
+  --muted: #a39883;
+  --dim: #6b6253;
+  --signal: #ffad1f;   /* amber phosphor: primary, uplink */
+  --rx: #d8cdb6;       /* bone: downlink */
+  --ok: #9ccc7f;       /* sage: delivered / link up */
+  --hold: #e8c547;     /* sodium yellow: waiting */
+  --err: #ff5530;      /* oxide red: failure */
+  --ink: #0e0d0b;      /* text on amber */
+  --glow-c: none;
+  --glow-g: none;
+  --mono: ui-monospace, "Cascadia Mono", "JetBrains Mono", "SF Mono", Menlo, Consolas, "Roboto Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   color-scheme: dark;
-}
-@media (prefers-color-scheme: light) {
-  :root {
-    --bg: #eef2f5;
-    --bg-2: #ffffff;
-    --surface: #ffffff;
-    --line: #dde4ea;
-    --text: #13202b;
-    --muted: #64748b;
-    --mine: #d4f5e4;
-    --mine-ink: #0f2a1e;
-    --theirs: #ffffff;
-    --shadow: 0 8px 30px rgba(15, 23, 32, .15);
-    color-scheme: light;
-  }
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -214,225 +232,291 @@ html, body { height: 100%; }
 body {
   background: var(--bg);
   color: var(--text);
-  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  font: 16px/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
   overflow: hidden;
 }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
-svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+svg .fill { fill: currentColor; }
 .hidden { display: none !important; }
 
 #app {
   height: 100dvh;
-  max-width: 760px;
+  max-width: 820px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   position: relative;
-  background: var(--bg);
+  background:
+    radial-gradient(rgba(236, 228, 211, .055) 1px, transparent 1.2px) 0 0 / 12px 12px,
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, .18) 0 1px, transparent 1px 3px),
+    var(--bg);
 }
-@media (min-width: 800px) {
+@media (min-width: 860px) {
   #app { border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
 }
 
-/* ---------------------------------------------------------------- top bar */
+/* ---------------------------------------------------------------- header */
 .topbar {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: calc(8px + env(safe-area-inset-top)) 8px 8px 10px;
-  background: var(--bg-2);
-  border-bottom: 1px solid var(--line);
-  z-index: 2;
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: calc(8px + env(safe-area-inset-top)) 6px 8px 8px;
+  background: linear-gradient(180deg, var(--bg-2), rgba(20, 18, 16, .92));
+  border-bottom: 1px solid var(--line-2);
+  position: relative; z-index: 2;
 }
-.peer {
-  display: flex; align-items: center; gap: 10px; min-width: 0;
-  background: none; border: 0; text-align: left; padding: 4px; border-radius: 12px;
+.topbar::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 3px;
+  background: repeating-linear-gradient(90deg, var(--signal) 0 18px, transparent 18px 24px);
+  opacity: .55;
 }
-.peer:active { background: var(--line); }
-.avatar {
-  width: 42px; height: 42px; border-radius: 50%; flex: none;
+.peer { display: flex; align-items: center; gap: 10px; min-width: 0; background: none; border: 0; text-align: left; padding: 4px; border-radius: 4px; }
+.peer:active { background: var(--panel); }
+.callsign {
+  width: 42px; height: 42px; flex: none; position: relative;
   display: grid; place-items: center;
-  background: linear-gradient(135deg, var(--accent), #2a8bd8);
-  color: #fff; font-weight: 700; font-size: 17px;
+  font: 800 16px var(--mono); color: var(--signal); letter-spacing: .02em;
+  border: 1px solid var(--line-2); background: var(--panel);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  text-shadow: var(--glow-c);
 }
 .peer-text { min-width: 0; }
-.peer-name { font-weight: 650; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.peer-status { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; transition: background .3s; }
-.dot.on { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
-.dot.off { background: var(--danger); }
+.peer-name { font: 800 17px var(--mono); letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.peer-name .chev { color: var(--signal); margin-right: 6px; font-size: 11px; vertical-align: 1px; }
+.peer-status { font: 600 12.5px var(--mono); letter-spacing: .04em; color: var(--muted); display: flex; align-items: center; gap: 7px; white-space: nowrap; overflow: hidden; text-transform: uppercase; }
+.dot { width: 7px; height: 7px; flex: none; background: var(--dim); transform: rotate(45deg); }
+.dot.on { background: var(--ok); box-shadow: var(--glow-g); animation: beacon 2s infinite; }
+.dot.off { background: var(--err); }
+@keyframes beacon { 50% { opacity: .35; } }
+
 .top-actions { display: flex; align-items: center; gap: 2px; flex: none; }
 .icon-btn {
-  width: 40px; height: 40px; border-radius: 50%;
-  border: 0; background: transparent;
-  display: grid; place-items: center; font-size: 26px; line-height: 1;
+  width: 40px; height: 40px; border-radius: 4px; border: 1px solid transparent; background: transparent;
+  display: grid; place-items: center; color: var(--muted); font-size: 18px; line-height: 1;
 }
-.icon-btn:active { background: var(--line); }
-.bars { display: flex; align-items: flex-end; gap: 2px; height: 16px; margin-right: 6px; }
-.bars i { width: 4px; border-radius: 1px; background: var(--line); transition: background .3s; }
-.bars i:nth-child(1) { height: 25%; } .bars i:nth-child(2) { height: 50%; }
-.bars i:nth-child(3) { height: 75%; } .bars i:nth-child(4) { height: 100%; }
-.bars i.lit { background: var(--accent); }
+.icon-btn:hover { color: var(--signal); }
+.icon-btn:active { border-color: var(--line-2); background: var(--panel); color: var(--signal); }
 
-.banner { background: var(--warn); color: #1a1300; text-align: center; font-size: 13px; font-weight: 600; padding: 6px 10px; }
-.banner.info { background: var(--surface); color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--line); }
+.linkviz { width: 58px; height: 22px; margin-right: 4px; }
+.lv-node { fill: var(--panel-2); stroke: var(--signal); stroke-width: 1.4; }
+.lv-far { stroke: var(--dim); }
+.lv-beam { stroke: var(--line-2); stroke-width: 1.4; stroke-dasharray: 2 3; }
+.lv-pulse { stroke: transparent; stroke-width: 2; }
+.linkviz.up .lv-far { stroke: var(--ok); }
+.linkviz.up .lv-pulse { stroke: var(--ok); stroke-dasharray: 6 36; animation: pulse 1.4s linear infinite; }
+.linkviz.down .lv-far { stroke: var(--err); }
+@keyframes pulse { from { stroke-dashoffset: 42; } to { stroke-dashoffset: 0; } }
+
+.meter { display: flex; align-items: flex-end; gap: 2px; height: 16px; margin-right: 6px; }
+.meter i { width: 3px; background: var(--line-2); }
+.meter i:nth-child(1) { height: 20%; } .meter i:nth-child(2) { height: 40%; } .meter i:nth-child(3) { height: 60%; }
+.meter i:nth-child(4) { height: 80%; } .meter i:nth-child(5) { height: 100%; }
+.meter i.lit { background: var(--ok);  }
+.meter.weak i.lit { background: var(--hold);  }
+
+/* ---------------------------------------------------------------- telemetry */
+.telemetry {
+  display: flex; gap: 0; overflow-x: auto; scrollbar-width: none;
+  background: rgba(20, 18, 16, .85); border-bottom: 1px solid var(--line);
+  font-family: var(--mono);
+}
+.telemetry::-webkit-scrollbar { display: none; }
+.tm { flex: 1 0 auto; padding: 6px 12px; border-right: 1px solid var(--line); min-width: 70px; }
+.tm:last-child { border-right: 0; }
+.tm label { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; color: var(--dim); }
+.tm b { font-size: 14px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tm b.good { color: var(--ok); } .tm b.warn { color: var(--hold); } .tm b.bad { color: var(--err); }
+
+.banner { font: 700 13px var(--mono); letter-spacing: .04em; text-transform: uppercase; text-align: center; padding: 6px 10px; background: rgba(232, 197, 71, .12); color: var(--hold); border-bottom: 1px solid rgba(232, 197, 71, .35); }
 
 /* ---------------------------------------------------------------- chat */
-#chat { flex: 1; overflow-y: auto; padding: 12px 12px 10px; overscroll-behavior: contain; }
+#chat { flex: 1; overflow-y: auto; padding: 10px 12px 12px; overscroll-behavior: contain; }
 #messages { display: flex; flex-direction: column; }
-.empty { text-align: center; color: var(--muted); margin-top: 16vh; padding: 0 30px; }
-.empty-icon { width: 68px; height: 68px; margin: 0 auto 14px; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; color: var(--accent); }
-.empty-icon svg { width: 30px; height: 30px; }
-.empty h2 { color: var(--text); font-size: 17px; margin-bottom: 6px; }
 
-.loading { display: flex; justify-content: center; gap: 6px; margin-top: 30vh; }
-.loading span { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite; }
-.loading span:nth-child(2) { animation-delay: .2s; } .loading span:nth-child(3) { animation-delay: .4s; }
-@keyframes blink { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
+.empty, .loading { text-align: center; color: var(--muted); margin-top: 13vh; padding: 0 30px; font-family: var(--mono); }
+.empty h2 { color: var(--signal); font-size: 17px; letter-spacing: .14em; margin: 18px 0 8px; text-shadow: var(--glow-c); }
+.empty p, .loading p { font-size: 14px; line-height: 1.7; letter-spacing: .02em; }
+.loading p { letter-spacing: .12em; font-weight: 700; margin-top: 14px; color: var(--signal); }
+.ell::after { content: ""; animation: ell 1.5s steps(4) infinite; }
+@keyframes ell { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
 
-.day { align-self: center; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px solid var(--line); padding: 2px 10px; border-radius: 10px; margin: 12px 0 8px; }
+.radar { width: 120px; height: 120px; margin: 0 auto; border-radius: 50%; position: relative; border: 1px solid var(--line-2); overflow: hidden;
+  background: radial-gradient(circle, rgba(255, 173, 31, .06), transparent 70%); }
+.radar.small { width: 64px; height: 64px; }
+.radar i { position: absolute; inset: 22%; border-radius: 50%; border: 1px solid var(--line); }
+.radar i:nth-of-type(2) { inset: 40%; }
+.radar i:nth-of-type(3) { inset: 0; border: 0; background: linear-gradient(var(--line), var(--line)) 50% 0 / 1px 100% no-repeat, linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat; }
+.sweep { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, rgba(255, 173, 31, .55), transparent 55deg); animation: sweep 2.6s linear infinite; }
+@keyframes sweep { to { transform: rotate(360deg); } }
+
+.day { align-self: center; display: flex; align-items: center; gap: 10px; width: 100%; margin: 14px 0 8px; font: 600 12px var(--mono); letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
+.day::before, .day::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--line-2)); }
+.day::after { transform: scaleX(-1); }
 
 .msg {
-  max-width: min(80%, 520px);
-  padding: 7px 12px 5px;
-  border-radius: var(--radius);
-  overflow-wrap: anywhere; white-space: pre-wrap;
-  margin-top: 2px;
+  max-width: min(82%, 540px);
+  margin-top: 6px;
+  position: relative;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 8px 14px 7px;
+  overflow-wrap: anywhere;
 }
-.msg.new { animation: pop .18s ease-out; }
-@keyframes pop { from { transform: translateY(6px); opacity: 0; } }
-.msg.theirs { align-self: flex-start; background: var(--theirs); border: 1px solid var(--line); border-bottom-left-radius: 6px; }
-.msg.mine { align-self: flex-end; background: var(--mine); color: var(--mine-ink); border-bottom-right-radius: 6px; }
-.msg.mine + .msg.theirs, .msg.theirs + .msg.mine, .day + .msg { margin-top: 10px; }
-.meta { display: flex; justify-content: flex-end; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); margin-top: 1px; user-select: none; }
-.msg.mine .meta { color: color-mix(in srgb, var(--mine-ink) 60%, transparent); }
-.tick { width: 16px; height: 16px; stroke-width: 2.2; }
-.tick.ok { color: var(--accent); }
-@media (prefers-color-scheme: dark) { .tick.ok { color: #7ff0bc; } }
-.msg.failed { background: color-mix(in srgb, var(--danger) 25%, var(--mine)); cursor: pointer; }
-.msg.failed .meta, .msg.queued .meta .state { color: var(--warn); }
-.msg.failed .meta { color: var(--danger); font-weight: 600; }
+.msg.new { animation: rx .22s ease-out; }
+@keyframes rx { from { opacity: 0; transform: translateY(6px); filter: brightness(1.8); } }
+.msg .hdr { font: 800 11.5px var(--mono); letter-spacing: .07em; text-transform: uppercase; margin-bottom: 2px; display: flex; gap: 8px; }
+.msg .body { white-space: pre-wrap; font-size: 16.5px; line-height: 1.45; font-weight: 450; }
+.msg .meta { font: 600 12px var(--mono); letter-spacing: .02em; color: var(--muted); margin-top: 3px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; justify-content: flex-end; user-select: none; }
+
+.msg.theirs { align-self: flex-start; border-left: 2px solid var(--rx); clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
+.msg.theirs .hdr { color: var(--rx); }
+.msg.theirs .meta { justify-content: flex-start; }
+
+.msg.mine { align-self: flex-end; background: linear-gradient(135deg, rgba(255, 173, 31, .10), rgba(255, 173, 31, .04)), var(--panel); border-color: rgba(255, 173, 31, .28); border-right: 2px solid var(--signal); clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px); }
+.msg.mine .hdr { color: var(--signal); justify-content: flex-end; }
+
+.st { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
+.st svg { width: 15px; height: 15px; stroke-width: 2.4; }
+.st.ack { color: var(--ok); text-shadow: var(--glow-g); }
+.st.tx { color: var(--signal); }
+.st.wait { color: var(--hold); }
+.st.err { color: var(--err); }
+.msg.queued { border-right-color: var(--hold); border-color: rgba(232, 197, 71, .35); background: repeating-linear-gradient(135deg, rgba(232, 197, 71, .07) 0 7px, transparent 7px 14px), var(--panel); }
+.msg.failed { border-right-color: var(--err); border-color: rgba(255, 85, 48, .45); background: linear-gradient(135deg, rgba(255, 85, 48, .12), rgba(255, 85, 48, .04)), var(--panel); cursor: pointer; }
+.msg.pending, .msg.sending { border-color: rgba(255, 173, 31, .18); }
+.msg.sending .st.tx { animation: beacon .8s infinite; }
 
 .new-pill {
-  position: absolute; left: 50%; bottom: 82px; transform: translateX(-50%);
-  background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 20px;
-  padding: 7px 14px; font-size: 13px; font-weight: 600; box-shadow: var(--shadow); z-index: 3;
+  position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%);
+  background: var(--panel-2); color: var(--ok); border: 1px solid var(--ok);
+  padding: 8px 16px; font: 800 13px var(--mono); letter-spacing: .08em; box-shadow: var(--glow-g); z-index: 3;
 }
 
 /* ---------------------------------------------------------------- composer */
 .composer {
   display: flex; align-items: flex-end; gap: 8px;
   padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
-  background: var(--bg-2);
-  border-top: 1px solid var(--line);
+  background: linear-gradient(0deg, var(--bg-2), rgba(20, 18, 16, .92));
+  border-top: 1px solid var(--line-2);
   position: relative;
 }
+.prompt { flex: 1; display: flex; align-items: flex-start; gap: 8px; border: 1px solid var(--line-2); background: var(--panel); padding: 0 10px; position: relative; transition: border-color .15s, box-shadow .15s; }
+.prompt:focus-within { border-color: var(--signal); box-shadow: var(--glow-c); }
+.caret { font: 800 18px var(--mono); color: var(--signal); padding-top: 9px; }
 #msgInput {
-  flex: 1; resize: none; max-height: 130px;
-  padding: 10px 15px;
-  border-radius: 22px;
-  border: 1px solid var(--line);
-  background: var(--bg);
-  font-size: 16px; /* prevents iOS zoom */
-  outline: none;
+  flex: 1; resize: none; max-height: 130px; border: 0; background: transparent; outline: none;
+  padding: 10px 0; font-size: 16px; /* 16px prevents iOS zoom */
 }
-#msgInput:focus { border-color: var(--accent); }
-#msgInput:disabled { opacity: .6; }
+#msgInput::placeholder { color: var(--muted); font-family: var(--mono); font-size: 15px; letter-spacing: .02em; }
+#msgInput:disabled { opacity: .55; }
+.counter { position: absolute; right: 6px; top: -20px; font: 700 12px var(--mono); color: var(--muted); background: var(--bg-2); padding: 0 6px; letter-spacing: .06em; }
+.counter.over { color: var(--err); font-weight: 700; }
 .send-btn {
-  width: 44px; height: 44px; flex: none; border-radius: 50%; border: 0;
-  background: var(--accent); color: var(--accent-ink); display: grid; place-items: center;
-  transition: transform .1s, opacity .15s;
+  height: 46px; min-width: 70px; flex: none; border: 1px solid var(--signal);
+  background: rgba(255, 173, 31, .12); color: var(--signal);
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font: 800 15px var(--mono); letter-spacing: .08em;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  transition: background .15s, transform .1s;
 }
-.send-btn svg { fill: currentColor; stroke-width: 1.4; margin-left: -2px; }
-.send-btn:disabled { opacity: .35; cursor: default; }
-.send-btn:not(:disabled):active { transform: scale(.9); }
-.counter { position: absolute; right: 66px; top: -20px; font-size: 11px; color: var(--muted); background: var(--bg-2); padding: 0 6px; border-radius: 8px; }
-.counter.over { color: var(--danger); font-weight: 700; }
+.send-btn svg { width: 18px; height: 18px; fill: currentColor; stroke-width: 1.2; }
+.send-btn:not(:disabled):hover { filter: brightness(1.08); }
+.send-btn:not(:disabled):active { transform: scale(.95); }
+.send-btn:disabled { border-color: var(--line-2); color: var(--dim); background: transparent; cursor: default; }
 
 /* ---------------------------------------------------------------- sheets */
-.sheet {
-  position: absolute; inset: 0; z-index: 10;
-  background: rgba(0, 0, 0, .45);
-  display: flex; align-items: flex-end;
-  animation: fade .15s;
-}
+.sheet { position: absolute; inset: 0; z-index: 10; background: rgba(8, 7, 6, .7); backdrop-filter: blur(2px); display: flex; align-items: flex-end; animation: fade .15s; }
 @keyframes fade { from { opacity: 0; } }
 .sheet-card {
   width: 100%; max-height: 90%; overflow-y: auto;
   background: var(--bg-2);
-  border-radius: 22px 22px 0 0;
+  border-top: 3px solid var(--signal);
   padding: 14px 18px calc(20px + env(safe-area-inset-bottom));
   animation: up .2s ease-out;
-  box-shadow: var(--shadow);
 }
 @keyframes up { from { transform: translateY(40px); } }
-.sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
-.sheet-head h3 { font-size: 18px; }
-.section-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 8px; }
-.hint { color: var(--muted); font-size: 13px; margin: 4px 0 6px; }
-.kv { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
-.kv dt { color: var(--muted); }
-.kv dd { text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.sheet-head h3 { font: 800 17px var(--mono); letter-spacing: .08em; display: flex; align-items: center; gap: 10px; }
+.tag { font-size: 11px; font-weight: 800; color: var(--ink); background: var(--signal); padding: 2px 6px; letter-spacing: .12em; }
+.section-label { font: 800 12px var(--mono); letter-spacing: .1em; color: var(--signal); margin: 18px 0 8px; display: flex; align-items: center; gap: 8px; }
+.section-label::after { content: ""; flex: 1; height: 1px; background: var(--line-2); }
+.danger-label { color: var(--err); }
+.hint { color: var(--muted); font-size: 14px; margin: 2px 0 6px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 7px 16px; background: var(--panel); border: 1px solid var(--line); padding: 12px 14px; font-family: var(--mono); font-size: 14.5px; }
+.kv dt { color: var(--muted); letter-spacing: .05em; font-size: 12px; font-weight: 600; padding-top: 2px; }
+.kv dd { text-align: right; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kv dd.good { color: var(--ok); } .kv dd.bad { color: var(--err); }
 
 .field { display: block; margin-bottom: 10px; }
-.field span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.field span { display: block; font: 700 12px var(--mono); letter-spacing: .06em; color: var(--muted); margin-bottom: 4px; }
 .field input, .field select, .rt-controls select {
-  width: 100%; padding: 11px 12px; border-radius: 12px;
-  border: 1px solid var(--line); background: var(--bg); outline: none; font-size: 16px;
+  width: 100%; padding: 10px 12px; border: 1px solid var(--line-2); background: var(--panel);
+  outline: none; font-size: 16px; font-family: var(--mono); border-radius: 0;
 }
-.field input:focus, .field select:focus { border-color: var(--accent); }
+.field input:focus, .field select:focus, .rt-controls select:focus { border-color: var(--signal); box-shadow: var(--glow-c); }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.switch-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; cursor: pointer; }
+.switch-row { display: flex; align-items: center; justify-content: space-between; padding: 11px 0; cursor: pointer; font-size: 16px; font-weight: 500; }
 .switch-row input { display: none; }
-.switch { width: 44px; height: 26px; border-radius: 13px; background: var(--line); position: relative; transition: background .2s; flex: none; }
-.switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s; }
-.switch-row input:checked + .switch { background: var(--accent); }
-.switch-row input:checked + .switch::after { transform: translateX(18px); }
-.form-error { color: var(--danger); font-size: 13.5px; font-weight: 600; margin: 6px 0; }
+.switch { width: 42px; height: 22px; border: 1px solid var(--line-2); background: var(--panel); position: relative; flex: none; transition: border-color .2s; }
+.switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; background: var(--dim); transition: transform .2s, background .2s; }
+.switch-row input:checked + .switch { border-color: var(--ok); }
+.switch-row input:checked + .switch::after { transform: translateX(20px); background: var(--ok); box-shadow: var(--glow-g); }
+.form-error { color: var(--err); font: 700 14px var(--mono); margin: 6px 0; }
 
-.btn { border: 0; border-radius: 12px; padding: 11px 18px; font-weight: 600; }
-.btn.primary { background: var(--accent); color: var(--accent-ink); }
-.btn.primary.stop { background: var(--danger); }
-.btn.ghost { background: transparent; border: 1px solid var(--line); }
-.btn.danger { color: var(--danger); }
+.btn { border: 1px solid transparent; padding: 13px 18px; font: 800 14px var(--mono); letter-spacing: .07em; border-radius: 0; }
+.btn.primary { background: var(--signal); border-color: var(--signal); color: var(--ink); }
+.btn.primary:hover { box-shadow: var(--glow-c); }
+.btn.primary.stop { background: var(--err); border-color: var(--err); color: var(--ink); }
+.btn.ghost { background: transparent; border-color: var(--line-2); }
+.btn.danger { color: var(--err); border-color: rgba(255, 85, 48, .4); }
 .btn.wide { width: 100%; margin-top: 8px; }
-.btn:active { filter: brightness(.92); }
+.btn:active { filter: brightness(1.2); }
 
-.rt-controls { display: flex; gap: 10px; margin: 10px 0 14px; }
+.rt-controls { display: flex; gap: 10px; margin: 10px 0 12px; }
 .rt-controls select { flex: 1; }
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
-.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 6px; text-align: center; }
-.stat span { display: block; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.stat label { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
-#rtChart { width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; display: block; margin-bottom: 10px; }
-.rt-log { font: 12px/1.6 ui-monospace, Consolas, monospace; color: var(--muted); max-height: 140px; overflow-y: auto; }
-.rt-log .ok { color: var(--accent); }
-.rt-log .bad { color: var(--danger); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+.stat { background: var(--panel); border: 1px solid var(--line); padding: 8px 6px; text-align: center; font-family: var(--mono); }
+.stat span { display: block; font-size: 23px; font-weight: 700; color: var(--signal); font-variant-numeric: tabular-nums; text-shadow: var(--glow-c); }
+.stat label { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .07em; }
+#rtChart { width: 100%; background: var(--panel); border: 1px solid var(--line); display: block; margin-bottom: 10px; }
+.rt-log { font: 600 13px/1.7 var(--mono); color: var(--muted); max-height: 140px; overflow-y: auto; }
+.rt-log .ok { color: var(--ok); }
+.rt-log .bad { color: var(--err); }
 
 /* ---------------------------------------------------------------- overlay + toast */
-.overlay { position: absolute; inset: 0; z-index: 20; background: rgba(0, 0, 0, .6); display: grid; place-items: center; padding: 24px; }
-.overlay-card { background: var(--bg-2); border-radius: 18px; padding: 26px 22px; text-align: center; max-width: 340px; box-shadow: var(--shadow); }
-.overlay-card h3 { margin: 14px 0 6px; }
-.overlay-card p { color: var(--muted); font-size: 14px; }
-.spinner { width: 36px; height: 36px; margin: 0 auto; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent); animation: spin .9s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
+.overlay { position: absolute; inset: 0; z-index: 20; background: rgba(8, 7, 6, .8); display: grid; place-items: center; padding: 24px; }
+.overlay-card { background: var(--bg-2); border: 1px solid var(--signal); box-shadow: var(--glow-c); padding: 24px 22px; text-align: center; max-width: 340px; }
+.overlay-card h3 { margin: 16px 0 6px; font: 800 17px var(--mono); letter-spacing: .1em; color: var(--signal); }
+.overlay-card p { color: var(--muted); font-size: 15px; }
 
 .toast {
   position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%);
-  background: var(--text); color: var(--bg); padding: 9px 16px; border-radius: 12px;
-  font-size: 13.5px; font-weight: 600; box-shadow: var(--shadow); z-index: 30;
+  background: var(--panel-2); color: var(--text); border: 1px solid var(--line-2); border-left: 2px solid var(--hold);
+  padding: 11px 16px; font: 700 14px var(--mono); letter-spacing: .02em; z-index: 30;
   max-width: calc(100% - 40px); text-align: center; animation: fade .15s;
+}
+
+@media (max-width: 440px) {
+  .meter { display: none; }            /* RSSI is in the telemetry strip */
+  .linkviz { width: 44px; }
+  .icon-btn { width: 36px; }
+  .peer-name { font-size: 15.5px; letter-spacing: .02em; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
+::selection { background: var(--signal); color: var(--ink); }
+.msg .meta > span { white-space: nowrap; }
+
 )RAWLITERAL";
 
 const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
-// Offline Messenger web client. Talks to the node over the WebSocket API
-// described in docs/protocol.md. The node is the source of truth for the chat
-// history; this page only renders it.
+// Offline Messenger web client // ground-station UI.
+// Talks to the node over the WebSocket API described in docs/protocol.md.
+// The node is the source of truth for the chat history; this page renders it.
 (() => {
   "use strict";
 
@@ -459,30 +543,48 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
     set beep(v) { localStorage.setItem("om-beep", v ? "1" : "0"); },
   };
 
-  // ------------------------------------------------------------------ helpers
-  const fmtTime = (ts) => (ts ? new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
-  const fmtDay = (ts) => {
-    if (!ts) return "Earlier";
+  // ------------------------------------------------------------------ formatting
+  const pad = (n) => String(n).padStart(2, "0");
+  const fmtTime = (ts) => {
+    if (!ts) return "--:--:--";
     const d = new Date(ts);
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  };
+  const fmtDay = (ts) => {
+    if (!ts) return "EARLIER · TIME UNSYNCED";
+    const d = new Date(ts);
+    const iso = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     const t = new Date();
-    if (d.toDateString() === t.toDateString()) return "Today";
+    if (d.toDateString() === t.toDateString()) return `${iso} · TODAY`;
     t.setDate(t.getDate() - 1);
-    if (d.toDateString() === t.toDateString()) return "Yesterday";
-    return d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+    if (d.toDateString() === t.toDateString()) return `${iso} · YESTERDAY`;
+    return iso;
   };
   const fmtAgo = (ms) => {
-    if (ms == null || ms < 0) return "never";
+    if (ms == null || ms < 0) return "NEVER";
     const s = Math.round(ms / 1000);
-    if (s < 3) return "just now";
-    if (s < 60) return `${s}s ago`;
-    if (s < 3600) return `${Math.round(s / 60)} min ago`;
-    return `${Math.round(s / 3600)} h ago`;
+    if (s < 3) return "NOW";
+    if (s < 60) return `T-${s}s`;
+    if (s < 3600) return `T-${Math.round(s / 60)}m`;
+    return `T-${Math.round(s / 3600)}h`;
   };
   const fmtUptime = (u) => {
-    const d = Math.floor(u / 86400), h = Math.floor((u % 86400) / 3600), m = Math.floor((u % 3600) / 60);
-    return (d ? `${d}d ` : "") + `${h}h ${m}m`;
+    const d = Math.floor(u / 86400), h = Math.floor((u % 86400) / 3600), m = Math.floor((u % 3600) / 60), s = u % 60;
+    return d ? `${d}d ${pad(h)}h` : `${pad(h)}:${pad(m)}:${pad(s)}`;
   };
-  const peerName = () => state.status?.peer?.name || (state.info ? `Node ${state.info.node.peer}` : "Other node");
+  const callsign = (name) => {
+    const words = (name || "?").trim().split(/\s+/);
+    if (words.length > 1 && /^\d+$/.test(words[words.length - 1])) return (words[0][0] + words[words.length - 1]).toUpperCase().slice(0, 3);
+    if (words.length > 1) return (words[0][0] + words[1][0]).toUpperCase();
+    return words[0].slice(0, 2).toUpperCase();
+  };
+  const linkQuality = (rssi) => (rssi ? Math.max(0, Math.min(100, Math.round(((rssi + 95) / 65) * 100))) : 0);
+  const peerName = () => state.status?.peer?.name || (state.info ? `Node ${state.info.node.peer}` : "REMOTE");
+  const myName = () => state.info?.node?.name || "LOCAL";
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  }
 
   let toastTimer = null;
   function toast(text) {
@@ -490,7 +592,7 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
     t.textContent = text;
     t.classList.remove("hidden");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.add("hidden"), 3000);
+    toastTimer = setTimeout(() => t.classList.add("hidden"), 3200);
   }
 
   function send(obj) {
@@ -505,46 +607,38 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
   const chat = $("chat");
   const list = $("messages");
 
-  const ICONS = {
-    clock: '<svg class="tick" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2"/></svg>',
-    one: '<svg class="tick" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
-    two: '<svg class="tick ok" viewBox="0 0 24 24"><path d="M2.5 12.5L7 17l9.5-9.5M10.5 15.5L12 17l9.5-9.5"/></svg>',
-    warn: '<svg class="tick" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.2v.3"/></svg>',
+  const ICON = {
+    clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2"/></svg>',
+    one: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    two: '<svg viewBox="0 0 24 24"><path d="M2.5 12.5L7 17l9.5-9.5M10.5 15.5L12 17l9.5-9.5"/></svg>',
+    warn: '<svg viewBox="0 0 24 24"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17v.3"/></svg>',
   };
 
-  function metaHtml(m) {
-    const time = `<span>${fmtTime(m.ts)}</span>`;
-    if (!m.out) return time;
+  function statusHtml(m) {
     switch (m.st) {
-      case "pending":   return time + ICONS.clock;
-      case "queued":    return `<span class="state">Waiting for ${escapeHtml(peerName())}</span>` + time + ICONS.clock;
-      case "sending":   return time + ICONS.one;
-      case "delivered": return time + ICONS.two;
-      case "failed":    return `<span>Not delivered · tap to retry</span>` + ICONS.warn;
+      case "pending":   return `<span class="st tx">${ICON.clock}UPLINKING</span>`;
+      case "queued":    return `<span class="st wait">${ICON.clock}HOLD · NO LINK</span>`;
+      case "sending":   return `<span class="st tx">${ICON.one}TX</span>`;
+      case "delivered": return `<span class="st ack">${ICON.two}ACK</span>`;
+      case "failed":    return `<span class="st err">${ICON.warn}NO ACK · TAP TO RETRY</span>`;
     }
-    return time;
-  }
-
-  function escapeHtml(s) {
-    return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    return "";
   }
 
   function buildBubble(m, animate) {
     const div = document.createElement("div");
     div.className = `msg ${m.out ? "mine" : "theirs"} ${m.st}` + (animate ? " new" : "");
     div.dataset.key = m.key;
-    const text = document.createElement("div");
-    text.textContent = m.text;
-    const meta = document.createElement("div");
-    meta.className = "meta";
-    meta.innerHTML = metaHtml(m);
-    if (!m.out && m.rssi) meta.title = `${m.rssi} dBm`;
-    div.append(text, meta);
+    const hdr = m.out
+      ? `<span>▲ UPLINK</span><span>${escapeHtml(myName())}</span>`
+      : `<span>▼ DOWNLINK</span><span>${escapeHtml(peerName())}</span>`;
+    const meta = m.out
+      ? `${statusHtml(m)}<span>${fmtTime(m.ts)}</span>`
+      : `<span>${fmtTime(m.ts)}</span>` + (m.rssi ? `<span>${m.rssi} dBm</span>` : "") + (m.snr ? `<span>SNR ${m.snr}</span>` : "");
+    div.innerHTML = `<div class="hdr">${hdr}</div><div class="body"></div><div class="meta">${meta}</div>`;
+    div.querySelector(".body").textContent = m.text;
     if (m.out && m.st === "failed") {
-      div.onclick = () => {
-        if (m.id) send({ t: "retry", id: m.id });
-        else resendTemp(m);
-      };
+      div.onclick = () => (m.id ? send({ t: "retry", id: m.id }) : resendTemp(m));
     }
     return div;
   }
@@ -592,17 +686,14 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
   chat.addEventListener("scroll", () => { if (nearBottom()) $("newPill").classList.add("hidden"); });
   $("newPill").onclick = () => scrollToBottom(true);
 
-  function normalize(m) {
-    return { ...m, key: "m" + m.id };
-  }
+  const normalize = (m) => ({ ...m, key: "m" + m.id });
 
   function upsertMessage(raw, ref) {
     const m = normalize(raw);
     if (ref != null && state.temps.has(ref)) {
       const temp = state.temps.get(ref);
       state.temps.delete(ref);
-      const node = list.querySelector(`[data-key="${temp.key}"]`);
-      if (node) node.remove();
+      list.querySelector(`[data-key="${temp.key}"]`)?.remove();
     }
     const existing = state.byId.get(m.id);
     if (existing) {
@@ -620,24 +711,26 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
     if (!m.out) notify();
   }
 
-  // ------------------------------------------------------------------ sound
+  // ------------------------------------------------------------------ audio alert
   let audio = null;
   function notify() {
-    if (navigator.vibrate) navigator.vibrate(50);
+    if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
     if (!prefs.beep) return;
     try {
       audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-      const o = audio.createOscillator(), g = audio.createGain();
-      o.type = "sine";
-      o.frequency.setValueAtTime(880, audio.currentTime);
-      o.frequency.setValueAtTime(1320, audio.currentTime + 0.08);
-      g.gain.setValueAtTime(0.0001, audio.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.15, audio.currentTime + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.25);
-      o.connect(g).connect(audio.destination);
-      o.start();
-      o.stop(audio.currentTime + 0.26);
-    } catch (e) { /* audio not available */ }
+      const t = audio.currentTime;
+      [0, 0.09].forEach((dt, i) => {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.type = "square";
+        o.frequency.setValueAtTime(i ? 1760 : 1320, t + dt);
+        g.gain.setValueAtTime(0.0001, t + dt);
+        g.gain.exponentialRampToValueAtTime(0.05, t + dt + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dt + 0.07);
+        o.connect(g).connect(audio.destination);
+        o.start(t + dt);
+        o.stop(t + dt + 0.08);
+      });
+    } catch (e) { /* audio unavailable */ }
   }
 
   // ------------------------------------------------------------------ composer
@@ -649,25 +742,29 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
     const over = n > state.maxText;
     sendBtn.disabled = !state.connected || n === 0 || over;
     const c = $("counter");
-    c.textContent = n > state.maxText - 40 ? `${n}/${state.maxText}` : "";
+    c.textContent = n > state.maxText - 40 ? `${n}/${state.maxText} B` : "";
     c.classList.toggle("over", over);
     input.style.height = "auto";
-    input.style.height = Math.min(input.scrollHeight + 2, 130) + "px";  // +2 = top/bottom border
-    input.style.overflowY = input.scrollHeight + 2 > 130 ? "auto" : "hidden";
+    input.style.height = Math.min(input.scrollHeight, 130) + "px";
+    input.style.overflowY = input.scrollHeight > 130 ? "auto" : "hidden";
   }
 
-  let refCounter = 0;
+  // Correlation id for the optimistic bubble. Must fit in uint32: the firmware
+  // stores and echoes it as an integer (a large double came back rounded and
+  // left a duplicate "not delivered" bubble).
+  const newRef = () => 1 + Math.floor(Math.random() * 0x7ffffffe);
+
   function sendMessage() {
     const text = input.value.trim();
     if (!text || byteLen(text) > state.maxText || !state.connected) return;
-    const ref = Date.now() * 100 + (refCounter++ % 100);
+    const ref = newRef();
     const temp = { key: "t" + ref, ref, out: true, st: "pending", text, ts: Date.now() };
     state.temps.set(ref, temp);
     appendBubble(temp, true);
     updateEmpty();
     scrollToBottom(true);
     if (!send({ t: "send", ref, text })) markTempFailed(ref);
-    setTimeout(() => { if (state.temps.get(ref) === temp) markTempFailed(ref); }, 5000);
+    setTimeout(() => { if (state.temps.get(ref) === temp && temp.st === "pending") markTempFailed(ref); }, 6000);
     input.value = "";
     updateComposer();
     input.focus();
@@ -695,40 +792,57 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
     }
   });
 
-  // ------------------------------------------------------------------ status / header
-  function setBars(rssi, online) {
-    let lit = 0;
-    if (online && rssi) lit = rssi > -55 ? 4 : rssi > -67 ? 3 : rssi > -80 ? 2 : 1;
-    [...$("signalBars").children].forEach((b, i) => b.classList.toggle("lit", i < lit));
+  // ------------------------------------------------------------------ header + telemetry
+  function setMeter(rssi, online) {
+    const q = online ? linkQuality(rssi) : 0;
+    const lit = online && rssi ? Math.max(1, Math.ceil(q / 20)) : 0;
+    const meter = $("signalBars");
+    [...meter.children].forEach((b, i) => b.classList.toggle("lit", i < lit));
+    meter.classList.toggle("weak", lit > 0 && lit <= 2);
+  }
+
+  function setTm(id, text, cls) {
+    const el = $(id);
+    el.textContent = text;
+    el.className = cls || "";
   }
 
   function renderHeader() {
     const dot = $("peerDot");
+    const viz = $("linkViz");
     const statusText = $("peerStatus");
     if (!state.connected) {
       dot.className = "dot";
-      statusText.textContent = state.restarting ? "Node restarting…" : "Not connected to your node";
-      setBars(0, false);
+      viz.setAttribute("class", "linkviz");
+      statusText.textContent = state.restarting ? "NODE REBOOTING…" : "NO UPLINK TO LOCAL NODE";
+      setMeter(0, false);
+      ["tmRssi", "tmSnr", "tmQ"].forEach((id) => setTm(id, "---"));
       return;
     }
     const s = state.status;
     if (!s) return;
     const p = s.peer;
     $("peerName").textContent = p.name;
-    $("peerAvatar").textContent = (p.name.trim()[0] || "?").toUpperCase();
+    $("peerAvatar").firstElementChild.textContent = callsign(p.name);
     dot.className = "dot " + (p.online ? "on" : "off");
-    if (p.online) {
-      statusText.textContent = `Online · ${state.info.transport}` + (p.rssi ? ` · ${p.rssi} dBm` : "");
-    } else if (p.ago < 0) {
-      statusText.textContent = "Not seen yet · messages will wait";
-    } else {
-      statusText.textContent = `Offline · last seen ${fmtAgo(p.ago)}`;
-    }
-    setBars(p.rssi, p.online);
+    viz.setAttribute("class", "linkviz " + (p.online ? "up" : "down"));
+    if (p.online) statusText.textContent = `LINK UP · ${state.info.transport}`;
+    else if (p.ago < 0) statusText.textContent = "NOT ACQUIRED · TX WILL HOLD";
+    else statusText.textContent = `LINK LOST · LAST ${fmtAgo(p.ago)}`;
+    setMeter(p.rssi, p.online);
 
-    // details sheet
+    const q = linkQuality(p.rssi);
+    const qc = !p.online ? "bad" : q >= 60 ? "good" : q >= 30 ? "warn" : "bad";
+    setTm("tmRssi", p.online && p.rssi != null ? `${p.rssi} dBm` : "---", p.online ? qc : "bad");
+    setTm("tmSnr", p.online && p.snr != null ? `${p.snr} dB` : "---");
+    setTm("tmQ", p.online ? `${q}%` : "LOS", qc);
+    setTm("tmPend", String(s.pending), s.pending ? "warn" : "");
+    setTm("tmUp", fmtUptime(s.uptime));
+
+    // diagnostics sheet
     $("kvPeerName").textContent = p.name;
-    $("kvPeerState").textContent = p.online ? "Online" : "Offline";
+    $("kvPeerState").textContent = p.online ? "LINK UP" : "LINK LOST";
+    $("kvPeerState").className = p.online ? "good" : "bad";
     $("kvRssi").textContent = p.rssi != null ? `${p.rssi} dBm` + (p.snr != null ? ` · SNR ${p.snr} dB` : "") : "--";
     $("kvAgo").textContent = fmtAgo(p.ago);
     $("kvPending").textContent = s.pending;
@@ -736,33 +850,39 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
     $("kvHeap").textContent = `${Math.round(s.heap / 1024)} KB`;
     $("kvUptime").textContent = fmtUptime(s.uptime);
 
-    const rtRunning = !!s.rt;
-    if (rtRunning !== rt.running) rt.setRunning(rtRunning, false);
+    if (!!s.rt !== rt.running) rt.setRunning(!!s.rt, false);
   }
 
   function renderInfo() {
     const i = state.info;
+    const mhz = (i.freq / 1e6).toFixed(i.freq % 1e6 ? 1 : 0);
     $("kvNode").textContent = i.node.name;
     $("kvAddr").textContent = `${i.node.addr} → ${i.node.peer}`;
     $("kvTransport").textContent = i.transport;
-    $("kvFreq").textContent = (i.freq / 1e6).toFixed(i.freq % 1e6 ? 1 : 0) + " MHz";
+    $("kvFreq").textContent = `${mhz} MHz`;
     $("kvNet").textContent = i.node.net;
     $("kvSsid").textContent = i.node.ssid;
     $("kvFw").textContent = "v" + i.fw;
+    setTm("tmFreq", `${mhz} MHz`);
     $("chField").classList.toggle("hidden", i.transport !== "ESP-NOW");
   }
 
-  function setBanner(text, kind) {
+  setInterval(() => {
+    const d = new Date();
+    $("tmClock").textContent = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+  }, 1000);
+
+  function setBanner(text) {
     const b = $("banner");
     if (!text) { b.classList.add("hidden"); return; }
     b.textContent = text;
-    b.className = "banner" + (kind ? " " + kind : "");
+    b.classList.remove("hidden");
   }
 
   function setConnected(on) {
     state.connected = on;
     input.disabled = !on;
-    input.placeholder = on ? "Message" : "Not connected to your node";
+    input.placeholder = on ? "Compose transmission" : "No uplink to local node";
     updateComposer();
     renderHeader();
   }
@@ -780,7 +900,7 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
     ws.onclose = () => {
       if (state.ws !== ws) return;
       setConnected(false);
-      if (!state.restarting) setBanner("Connection to your node lost. Reconnecting…");
+      if (!state.restarting) setBanner("⚠ Uplink to local node lost · reconnecting");
       setTimeout(connect, retryDelay);
       retryDelay = Math.min(retryDelay * 1.6, 4000);
     };
@@ -799,7 +919,7 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
         if (state.restarting) {
           state.restarting = false;
           $("restartOverlay").classList.add("hidden");
-          toast("Node restarted with new settings");
+          toast("Node back online with new config");
         }
         renderInfo();
         setConnected(true);
@@ -820,11 +940,13 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
         upsertMessage(msg.m, msg.ref);
         break;
 
-      case "status":
+      case "status": {
+        const prevName = state.status?.peer?.name;
         state.status = msg;
         renderHeader();
-        state.messages.forEach((m) => { if (m.st === "queued") replaceBubble(m); });
+        if (prevName !== msg.peer.name) renderAll();  // callsign appears in every bubble header
         break;
+      }
 
       case "cleared":
         state.messages = [];
@@ -848,8 +970,7 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
       case "settings_saved":
         state.restarting = true;
         closeSheets();
-        $("restartText").textContent =
-          `If this phone doesn't reconnect by itself, join the Wi-Fi “${msg.ssid}” again.`;
+        $("restartText").textContent = `If this phone doesn't reconnect by itself, join the Wi-Fi “${msg.ssid}” again.`;
         $("restartOverlay").classList.remove("hidden");
         break;
 
@@ -881,7 +1002,7 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
 
   // ------------------------------------------------------------------ settings form
   const sCh = $("sCh");
-  for (let c = 1; c <= 13; c++) sCh.add(new Option(`Channel ${c}`, c));
+  for (let c = 1; c <= 13; c++) sCh.add(new Option(`CH ${c} · ${2407 + c * 5}`, c));
 
   function fillSettings(s) {
     $("sName").value = s.name;
@@ -901,7 +1022,7 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
 
   function showSettingsError(text) {
     const el = $("settingsError");
-    el.textContent = text;
+    el.textContent = "✕ " + text;
     el.classList.remove("hidden");
   }
 
@@ -909,9 +1030,9 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
     e.preventDefault();
     const open = $("sOpen").checked;
     const pass = $("sPass").value;
-    if (!open && pass && pass.length < 8) return showSettingsError("Wi-Fi password needs at least 8 characters");
+    if (!open && pass && pass.length < 8) return showSettingsError("Passphrase needs at least 8 characters");
     if (!open && !pass && $("sPass").placeholder.startsWith("None")) {
-      return showSettingsError("Enter a Wi-Fi password, or turn on Open network");
+      return showSettingsError("Enter a passphrase, or enable Open network");
     }
     send({
       t: "save_settings",
@@ -928,23 +1049,23 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
   };
 
   $("clearBtn").onclick = () => {
-    if (!confirm("Delete the chat history stored on this node? Undelivered messages are cancelled.")) return;
+    if (!confirm("Purge the message log stored on this node? Undelivered messages are cancelled.")) return;
     send({ t: "clear" });
     closeSheets();
   };
 
-  // ------------------------------------------------------------------ range test
+  // ------------------------------------------------------------------ signal scope (range test)
   const rt = {
-    running: false, sent: 0, recv: 0, points: [],
+    running: false, sent: 0, recv: 0, lost: 0, points: [],
     btn: $("rtStartBtn"), log: $("rtLog"), canvas: $("rtChart"),
 
     setRunning(on, reset) {
       this.running = on;
       if (on && reset) {
-        this.sent = 0; this.recv = 0; this.points = []; this.log.innerHTML = "";
+        this.sent = 0; this.recv = 0; this.lost = 0; this.points = []; this.log.innerHTML = "";
         ["rtRssi", "rtSnr", "rtRtt"].forEach((id) => { $(id).textContent = "--"; });
       }
-      this.btn.textContent = on ? "Stop" : "Start";
+      this.btn.textContent = on ? "DISENGAGE" : "ENGAGE";
       this.btn.classList.toggle("stop", on);
       this.update();
       this.draw();
@@ -963,6 +1084,7 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
       while (this.log.children.length > 80) this.log.lastChild.remove();
     },
     event(m) {
+      const t = fmtTime(Date.now());
       if (m.ev === "sent") this.sent = m.seq;
       else if (m.ev === "result") {
         this.recv++;
@@ -970,10 +1092,11 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
         $("rtRssi").textContent = m.rssi;
         $("rtSnr").textContent = m.snr;
         $("rtRtt").textContent = m.rtt;
-        this.line(`#${m.seq}  ${m.rssi} dBm  SNR ${m.snr}  ${m.rtt} ms`, "ok");
+        this.line(`${t}  PONG #${String(m.seq).padStart(4, "0")}  ${m.rssi} dBm  SNR ${m.snr}  RTT ${m.rtt} ms`, "ok");
       } else if (m.ev === "timeout") {
+        this.lost++;
         this.points.push(null);
-        this.line(`#${m.seq}  no reply`, "bad");
+        this.line(`${t}  LOST #${String(m.seq).padStart(4, "0")}`, "bad");
       }
       if (this.points.length > 300) this.points.shift();
       this.update();
@@ -982,12 +1105,12 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
     update() {
       $("rtSent").textContent = this.sent;
       $("rtRecv").textContent = this.recv;
-      const done = this.recv + this.points.filter((p) => p == null).length;
-      $("rtLoss").textContent = done ? Math.round((1 - this.recv / done) * 100) + "%" : "0%";
+      const done = this.recv + this.lost;
+      $("rtLoss").textContent = done ? Math.round((this.lost / done) * 100) + "%" : "0%";
     },
     draw() {
       const c = this.canvas, dpr = window.devicePixelRatio || 1;
-      const w = c.clientWidth, h = 120;
+      const w = c.clientWidth, h = 140;
       if (!w) return;
       c.width = w * dpr;
       c.height = h * dpr;
@@ -995,35 +1118,45 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
       g.scale(dpr, dpr);
       const css = getComputedStyle(document.documentElement);
       const col = (v) => css.getPropertyValue(v).trim();
-      const lo = -100, hi = -20;
-      const y = (v) => h - 10 - ((v - lo) / (hi - lo)) * (h - 20);
-      g.strokeStyle = col("--line");
-      g.fillStyle = col("--muted");
-      g.font = "10px system-ui";
+      const lo = -100, hi = -20, x0 = 34;
+      const y = (v) => h - 12 - ((v - lo) / (hi - lo)) * (h - 24);
+
+      g.font = "10px " + col("--mono");
       g.lineWidth = 1;
-      [-40, -60, -80].forEach((v) => {
-        g.beginPath(); g.moveTo(28, y(v)); g.lineTo(w, y(v)); g.stroke();
+      for (let x = x0; x < w; x += 24) { g.strokeStyle = col("--line"); g.beginPath(); g.moveTo(x, 6); g.lineTo(x, h - 6); g.stroke(); }
+      [-30, -50, -70, -90].forEach((v) => {
+        g.strokeStyle = col("--line-2");
+        g.beginPath(); g.moveTo(x0, y(v)); g.lineTo(w, y(v)); g.stroke();
+        g.fillStyle = col("--dim");
         g.fillText(v, 4, y(v) + 3);
       });
+
       const pts = this.points.slice(-60);
-      if (!pts.length) return;
-      const x0 = 30, step = (w - x0 - 4) / Math.max(pts.length - 1, 1);
-      g.strokeStyle = col("--accent");
+      if (!pts.length) {
+        g.fillStyle = col("--dim");
+        g.fillText("NO SIGNAL DATA · ENGAGE TO BEGIN", x0 + 8, h / 2);
+        return;
+      }
+      const step = (w - x0 - 6) / Math.max(pts.length - 1, 1);
+      const cyan = col("--signal");
+      g.strokeStyle = cyan;
       g.lineWidth = 2;
-      g.beginPath();
-      let pen = false;
+            g.beginPath();
+      let pen = false, lastX = 0, lastY = 0;
       pts.forEach((v, i) => {
         const x = x0 + i * step;
-        if (v == null) {
-          pen = false;
-          g.save(); g.fillStyle = col("--danger"); g.fillRect(x - 1.5, h - 9, 3, 6); g.restore();
-          return;
-        }
+        if (v == null) { pen = false; return; }
         const yy = y(Math.max(lo, Math.min(hi, v)));
         if (pen) g.lineTo(x, yy); else g.moveTo(x, yy);
-        pen = true;
+        pen = true; lastX = x; lastY = yy;
       });
       g.stroke();
+            pts.forEach((v, i) => {
+        if (v != null) return;
+        g.fillStyle = col("--err");
+        g.fillRect(x0 + i * step - 1.5, h - 10, 3, 6);
+      });
+      if (pen) { g.fillStyle = cyan; g.beginPath(); g.arc(lastX, lastY, 3, 0, Math.PI * 2); g.fill(); }
     },
   };
   rt.btn.onclick = () => rt.toggle();
