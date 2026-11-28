@@ -116,6 +116,7 @@ const char INDEX_HTML[] PROGMEM = R"RAWLITERAL(
         <dt>HOTSPOT</dt><dd id="kvSsid">--</dd>
         <dt>TX QUEUE</dt><dd id="kvPending">--</dd>
         <dt>OPERATORS</dt><dd id="kvClients">--</dd>
+        <dt>BATTERY</dt><dd id="kvBatt">--</dd>
         <dt>FREE HEAP</dt><dd id="kvHeap">--</dd>
         <dt>UPTIME</dt><dd id="kvUptime">--</dd>
         <dt>FIRMWARE</dt><dd id="kvFw">--</dd>
@@ -980,6 +981,8 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
     $("kvAgo").textContent = fmtAgo(p.ago);
     $("kvPending").textContent = s.pending;
     $("kvClients").textContent = s.clients;
+    $("kvBatt").textContent = s.batt_pct != null ? `${s.batt_pct}% · ${s.batt_v} V` : "USB power";
+    $("kvBatt").className = s.batt_pct == null ? "" : s.batt_pct < 20 ? "bad" : s.batt_pct < 40 ? "warn" : "good";
     $("kvHeap").textContent = `${Math.round(s.heap / 1024)} KB`;
     $("kvUptime").textContent = fmtUptime(s.uptime);
     $("kvRejected").textContent = s.rejected ?? 0;
