@@ -4,10 +4,13 @@ Formerly "Offline Messenger" (renamed in v2.3.0).
 
 Two-node text chat with no internet. Each phone joins its node's Wi-Fi AP (Wi-Fi `Groundwave-1`/`-2`, password `groundwave`, http://192.168.4.1). Nodes talk over ESP-NOW (default) or a REYAX RYLR998 LoRa module. Firmware v2.6.0 (local, not pushed); see README.md, docs/architecture.md and docs/protocol.md.
 
-## Status (last session: 2026-11-28)
+## Status (last session: 2026-11-29)
 - **v2.5.0 is on GitHub** at github.com/arafatsec/groundwave (public; commits use the user's GitHub noreply email). Both boards run v2.6.0 (v2.6.0 not pushed yet).
 - **Verified on the boards:** chat both ways, store-and-forward, delivery/seen receipts, typing, SOS over the radio, AES-256-GCM link (wrong-key test rejected every frame), settings persist across flashes, 15 unit tests pass.
 - **v2.6.0 (2026-11-29, local commit):** 1.54" e-paper (GxEPD2_154_D67, own FreeRTOS task, Wi-Fi QR via the core's esp_qrcode), battery on GPIO35, PCB J9, cover with display window + 66x44 solar sticker recess, CN3791 MPPT + 5 V boost. Builds (85% flash); **flashed on both boards and verified** (chat both ways, receipts, SOS, /status with battery "not connected" on USB, no hang with no display attached). No display/panel hardware yet, so the screen itself is untested.
+- **v2.6.1 (local, not pushed):** store-and-forward fix (a message mid-retry when the peer returned was parked 15 s; now retries in 0.8 s) and on-device delivery timing in the console. Built, but the boards run the fix flashed under the 2.6.0 label.
+- **Research paper draft:** `paper/` (main.tex, main.pdf, measure.py, figures.py, raw data). Bench: 300/300 delivered, median RTT 6.5-8.3 ms; store-and-forward worst case 16.9 s -> 2.7 s. Plan: arXiv (cs.NI, cross-list cs.CR); alphaXiv picks it up automatically. Prof. Saha is listed as co-author but must approve first; arXiv endorsement may be needed. Rebuild: `latexmk -pdf main.tex` in paper/ (MiKTeX auto-installs packages).
+- **alphaXiv profile:** alphaxiv.org/@arafat-ul-islam (bio + links done). To do: Experience role, photo, add the paper. "@arafat-islam" is a different person.
 - **Not verified yet:**
   - The two-way link test and the SOS app button (only in the UI preview).
   - The WS2812 LED, buzzer and SOS button pins (no parts wired yet).
