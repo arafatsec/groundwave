@@ -4,6 +4,25 @@ Formerly "Offline Messenger" (renamed in v2.3.0).
 
 Two-node text chat with no internet. Each phone joins its node's Wi-Fi AP (Wi-Fi `Groundwave-1`/`-2`, password `groundwave`, http://192.168.4.1). Nodes talk over ESP-NOW (default) or a REYAX RYLR998 LoRa module. Firmware v2.5.0; see README.md, docs/architecture.md and docs/protocol.md.
 
+## Status (last session: 2026-11-28)
+- **v2.5.0 is on GitHub** at github.com/arafatsec/groundwave (public; commits use the user's GitHub noreply email). Both boards run v2.5.0.
+- **Verified on the boards:** chat both ways, store-and-forward, delivery/seen receipts, typing, SOS over the radio, AES-256-GCM link (wrong-key test rejected every frame), settings persist across flashes, 15 unit tests pass.
+- **Not verified yet:**
+  - The two-way link test and the SOS app button (only in the UI preview).
+  - The WS2812 LED, buzzer and SOS button pins (no parts wired yet).
+  - Any LoRa hardware (no modules yet).
+  - Whether phones connect to the WPA2/WPA3 transition-mode hotspot.
+- **Boards are provisioned** with a custom network key and a custom Wi-Fi password. Both are stored in `credentials.local.txt` (gitignored, never commit it). The Wi-Fi defaults below only apply after a factory reset.
+- **Credit policy:** SciCraft gets a thank-you only (README, CREDITS.md). LICENSE keeps his MIT line for the pre-2.5 history. Don't reintroduce his files.
+
+## Next steps (agreed roadmap, see the funding proposal)
+1. Buy 2 RYLR998 modules (867 MHz) and test LoRa range on campus with `/at` and the link test.
+2. Multi-hop mesh relay over LoRa (the biggest feature).
+3. GPS module on UART1 (GPIO34/33) so an SOS carries a location.
+4. Solar + battery build and power measurements; IP65 enclosure.
+5. Group channels and broadcast alerts, a Bangla one-tap UI, then a gateway node.
+6. For the university proposal: get supplier quotes and a supervisor; start the BTRC enquiry.
+
 ## User's hardware
 - **No LoRa modules yet**: only 2 bare ESP32 boards (CH343 USB) on **COM3 = node 1** and **COM4 = node 2**.
 - Use the ESP-NOW envs (`node_a` / `node_b`). The LoRa path compiles but is **untested on hardware**.
