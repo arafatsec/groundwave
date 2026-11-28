@@ -49,7 +49,7 @@ The buzzer can be switched off in ⚙ Settings; the LED always works.
 | 1 | 1-cell Li-ion charger + 5 V boost module (power-bank type, solar input) | Charging and 5 V supply | 250–350 |
 | 2 | 18650 Li-ion cells, protected | ~6,000 mAh battery | 600–800 |
 | 1 | 6 V solar panel, 2–3 W | Off-grid charging | 500–700 |
-| 1 | IP65 enclosure + cable glands | Weather protection | 500–700 |
+| 1 | 3D-printed enclosure ([enclosure/](enclosure/)) + PG7 gland, inserts, screws | Weather protection | 300–500 |
 
 Costs are estimates from typical Bangladesh retail prices; confirm with supplier quotes.
 
