@@ -30,6 +30,7 @@ void printHelp() {
       "  /seen         mark received messages as seen\n"
       "  /name <name>  set this node's display name (restarts)\n"
       "  /key <secret> set the shared network key, same on both nodes (restarts)\n"
+      "  /wifi <pass>  set the Wi-Fi hotspot password, 8-63 chars (restarts)\n"
       "  /reboot       restart\n"
       "  /factory      erase settings and restart");
 }
@@ -61,6 +62,17 @@ void handle(String s) {
       webScheduleRestart(200);
     } else {
       Serial.printf("[CFG] %s\n", err.c_str());
+    }
+  } else if (s.startsWith("/wifi ")) {
+    Settings n = settings;
+    n.apPass = s.substring(6);
+    n.apPass.trim();
+    String err;
+    if (n.apPass.length() > 0 && settingsSave(n, err)) {
+      Serial.println("[CFG] Wi-Fi password saved, restarting");
+      webScheduleRestart(200);
+    } else {
+      Serial.printf("[CFG] %s\n", err.length() ? err.c_str() : "Password must be 8-63 characters");
     }
   } else if (s.startsWith("/name ")) {
     Settings n = settings;

@@ -60,7 +60,7 @@ With LoRa modules fitted, use `lora_a` / `lora_b` instead. Arduino IDE users can
 
 ### 3. No phone? Use USB
 
-Open a serial monitor at **115200 baud** (`pio device monitor`) and type a message. Commands: `/status`, `/key <secret>`, `/typing`, `/seen`, `/name <name>`, `/reboot`, `/factory`, `/help`.
+Open a serial monitor at **115200 baud** (`pio device monitor`) and type a message. Commands: `/status`, `/key <secret>`, `/wifi <password>`, `/typing`, `/seen`, `/name <name>`, `/reboot`, `/factory`, `/help`.
 
 ## Configuration
 
