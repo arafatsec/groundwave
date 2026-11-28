@@ -1,0 +1,319 @@
+#include "web.h"
+#include <ArduinoJson.h>
+#include <AsyncTCP.h>
+#include <DNSServer.h>
+#include <ESPAsyncWebServer.h>
+#include <WiFi.h>
+#include <vector>
+#include "config.h"
+#include "settings.h"
+#include "transport.h"
+#include "web_ui.h"
+
+namespace {
+
+AsyncWebServer server(80);
+AsyncWebSocket ws("/ws");
+DNSServer dns;
+
+// WebSocket callbacks run in the AsyncTCP task. They only enqueue; all work
+// happens in webLoop() on the loop task, so the messenger never sees two
+// threads at once.
+struct Command {
+  uint32_t client;
+  bool connected;   // true = "client just connected", json empty
+  String json;
+};
+std::vector<Command> inbox;
+SemaphoreHandle_t inboxLock = nullptr;
+
+uint32_t lastStatusAt = 0;
+uint32_t restartAt = 0;
+bool haveRef = false;
+double currentRef = 0;
+
+const char* stateName(MsgState s) {
+  switch (s) {
+    case MsgState::Queued: return "queued";
+    case MsgState::Sending: return "sending";
+    case MsgState::Delivered: return "delivered";
+    case MsgState::Failed: return "failed";
+    case MsgState::Received: return "received";
+  }
+  return "?";
+}
+
+void fillMessage(JsonObject o, const ChatMessage& m) {
+  o["id"] = m.id;
+  o["out"] = m.outgoing;
+  o["st"] = stateName(m.state);
+  o["text"] = m.text;
+  o["ts"] = messengerEpochMs(m);
+  if (!m.outgoing) {
+    o["rssi"] = m.rssi;
+    o["snr"] = m.snr;
+  }
+}
+
+void sendTo(AsyncWebSocketClient* c, const JsonDocument& doc) {
+  String out;
+  serializeJson(doc, out);
+  if (c) {
+    if (c->status() == WS_CONNECTED) c->text(out);
+  } else if (ws.count() > 0) {
+    ws.textAll(out);
+  }
+}
+
+void sendStatus(AsyncWebSocketClient* c) {
+  StaticJsonDocument<512> d;
+  const PeerInfo& p = messengerPeer();
+  d["t"] = "status";
+  JsonObject peer = d.createNestedObject("peer");
+  peer["online"] = p.online();
+  peer["name"] = p.displayName();
+  peer["ago"] = p.agoMs();
+  if (p.everHeard) {
+    peer["rssi"] = p.rssi;
+    peer["snr"] = p.snr;
+  }
+  d["uptime"] = millis() / 1000;
+  d["heap"] = ESP.getFreeHeap();
+  d["pending"] = messengerPendingCount();
+  d["rt"] = rangeTestActive();
+  d["clients"] = ws.count();
+  sendTo(c, d);
+}
+
+void sendInit(AsyncWebSocketClient* c) {
+  StaticJsonDocument<512> d;
+  d["t"] = "init";
+  d["fw"] = FW_VERSION;
+  d["transport"] = transportName();
+  d["freq"] = transportFrequencyHz();
+  d["maxText"] = MAX_TEXT_BYTES;
+  JsonObject node = d.createNestedObject("node");
+  node["name"] = settings.nodeName;
+  node["addr"] = settings.nodeAddr;
+  node["peer"] = settings.peerAddr;
+  node["net"] = settings.networkId;
+  node["ssid"] = settings.apSsid;
+  sendTo(c, d);
+
+  // history in chunks so we never overflow the client's send queue
+  const size_t chunk = 10;
+  size_t total = messengerHistoryCount();
+  size_t i = 0;
+  do {
+    DynamicJsonDocument h(8192);
+    h["t"] = "history";
+    h["first"] = (i == 0);
+    JsonArray arr = h.createNestedArray("msgs");
+    for (size_t k = 0; k < chunk && i < total; k++, i++) fillMessage(arr.createNestedObject(), messengerHistoryAt(i));
+    h["done"] = (i >= total);
+    sendTo(c, h);
+  } while (i < total);
+
+  sendStatus(c);
+}
+
+void sendSettings(AsyncWebSocketClient* c) {
+  StaticJsonDocument<512> d;
+  d["t"] = "settings";
+  d["name"] = settings.nodeName;
+  d["addr"] = settings.nodeAddr;
+  d["peer"] = settings.peerAddr;
+  d["net"] = settings.networkId;
+  d["ch"] = settings.channel;
+  d["ssid"] = settings.apSsid;
+  d["hasPass"] = settings.apPass.length() > 0;
+  d["sound"] = settings.sound;
+  d["transport"] = transportName();
+  sendTo(c, d);
+}
+
+void sendError(AsyncWebSocketClient* c, const String& msg, double ref = 0) {
+  StaticJsonDocument<256> d;
+  d["t"] = "error";
+  d["msg"] = msg;
+  if (ref) d["ref"] = ref;
+  sendTo(c, d);
+}
+
+void handleCommand(const Command& cmd) {
+  AsyncWebSocketClient* c = ws.client(cmd.client);
+  if (!c) return;
+  if (cmd.connected) {
+    sendInit(c);
+    return;
+  }
+
+  DynamicJsonDocument doc(1536);
+  if (deserializeJson(doc, cmd.json)) return;
+  const char* t = doc["t"] | "";
+
+  if (!strcmp(t, "hello")) {
+    messengerSetTime(doc["time"].as<double>());
+
+  } else if (!strcmp(t, "send")) {
+    String text = doc["text"] | "";
+    text.trim();
+    String err;
+    currentRef = doc["ref"].as<double>();
+    haveRef = true;
+    uint32_t id = messengerSend(text, err);
+    haveRef = false;
+    if (!id) sendError(c, err, currentRef);
+
+  } else if (!strcmp(t, "retry")) {
+    messengerRetry(doc["id"].as<uint32_t>());
+
+  } else if (!strcmp(t, "clear")) {
+    messengerClearHistory();
+
+  } else if (!strcmp(t, "rt_start")) {
+    rangeTestStart(doc["interval"] | 1000);
+    sendStatus(nullptr);
+
+  } else if (!strcmp(t, "rt_stop")) {
+    rangeTestStop();
+    sendStatus(nullptr);
+
+  } else if (!strcmp(t, "get_settings")) {
+    sendSettings(c);
+
+  } else if (!strcmp(t, "save_settings")) {
+    Settings s = settings;
+    if (doc.containsKey("name")) s.nodeName = String((const char*)(doc["name"] | ""));
+    s.nodeName.trim();
+    if (doc.containsKey("addr")) s.nodeAddr = doc["addr"].as<uint8_t>();
+    if (doc.containsKey("peer")) s.peerAddr = doc["peer"].as<uint8_t>();
+    if (doc.containsKey("net")) s.networkId = doc["net"].as<uint8_t>();
+    if (doc.containsKey("ch")) s.channel = doc["ch"].as<uint8_t>();
+    if (doc.containsKey("ssid")) s.apSsid = String((const char*)(doc["ssid"] | ""));
+    if (doc.containsKey("sound")) s.sound = doc["sound"].as<bool>();
+    if (doc["openNetwork"] | false) s.apPass = "";
+    else if (doc["pass"].is<const char*>() && strlen(doc["pass"]) > 0) s.apPass = doc["pass"].as<const char*>();
+
+    String err;
+    if (!settingsSave(s, err)) {
+      StaticJsonDocument<256> d;
+      d["t"] = "settings_error";
+      d["msg"] = err;
+      sendTo(c, d);
+      return;
+    }
+    StaticJsonDocument<192> d;
+    d["t"] = "settings_saved";
+    d["ssid"] = s.apSsid;
+    sendTo(nullptr, d);
+    Serial.println("[CFG] Settings saved, restarting");
+    webScheduleRestart(1500);
+
+  } else if (!strcmp(t, "reboot")) {
+    webScheduleRestart(500);
+  }
+}
+
+void onWsEvent(AsyncWebSocket*, AsyncWebSocketClient* client, AwsEventType type, void* arg,
+               uint8_t* data, size_t len) {
+  Command cmd{client->id(), false, String()};
+  if (type == WS_EVT_CONNECT) {
+    cmd.connected = true;
+  } else if (type == WS_EVT_DATA) {
+    AwsFrameInfo* info = (AwsFrameInfo*)arg;
+    if (!(info->final && info->index == 0 && info->len == len && info->opcode == WS_TEXT)) return;
+    if (len > 1500) return;
+    cmd.json = String((const char*)data, len);
+  } else {
+    return;
+  }
+  if (xSemaphoreTake(inboxLock, pdMS_TO_TICKS(50)) == pdTRUE) {
+    if (inbox.size() < 32) inbox.push_back(cmd);
+    xSemaphoreGive(inboxLock);
+  }
+}
+
+}  // namespace
+
+void webBegin() {
+  inboxLock = xSemaphoreCreateMutex();
+
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP(settings.apSsid.c_str(), settings.apPass.length() ? settings.apPass.c_str() : nullptr,
+              settings.channel);
+  delay(100);
+  Serial.printf("[WIFI] \"%s\" (%s) channel %u -> http://%s\n", settings.apSsid.c_str(),
+                settings.apPass.length() ? "WPA2" : "open", settings.channel,
+                WiFi.softAPIP().toString().c_str());
+
+  dns.start(53, "*", WiFi.softAPIP());  // every hostname -> us, so phones pop up the chat
+
+  ws.onEvent(onWsEvent);
+  server.addHandler(&ws);
+  server.on("/", HTTP_GET, [](AsyncWebServerRequest* r) {
+    AsyncWebServerResponse* res = r->beginResponse(200, "text/html", INDEX_HTML);
+    res->addHeader("Cache-Control", "no-cache");
+    r->send(res);
+  });
+  server.on("/style.css", HTTP_GET, [](AsyncWebServerRequest* r) { r->send(200, "text/css", STYLE_CSS); });
+  server.on("/script.js", HTTP_GET, [](AsyncWebServerRequest* r) {
+    r->send(200, "application/javascript", SCRIPT_JS);
+  });
+  server.on("/favicon.ico", HTTP_GET, [](AsyncWebServerRequest* r) { r->send(204); });
+  server.onNotFound([](AsyncWebServerRequest* r) {
+    r->redirect("http://" + WiFi.softAPIP().toString() + "/");
+  });
+  server.begin();
+}
+
+void webLoop() {
+  dns.processNextRequest();
+
+  std::vector<Command> work;
+  if (xSemaphoreTake(inboxLock, 0) == pdTRUE) {
+    work.swap(inbox);
+    xSemaphoreGive(inboxLock);
+  }
+  for (const Command& c : work) handleCommand(c);
+
+  if (millis() - lastStatusAt >= STATUS_INTERVAL_MS) {
+    lastStatusAt = millis();
+    if (ws.count() > 0) sendStatus(nullptr);
+  }
+
+  ws.cleanupClients();
+
+  if (restartAt && (int32_t)(millis() - restartAt) >= 0) ESP.restart();
+}
+
+void webOnMessage(const ChatMessage& m) {
+  DynamicJsonDocument d(1536);
+  d["t"] = "msg";
+  fillMessage(d.createNestedObject("m"), m);
+  if (haveRef && m.outgoing && m.state == MsgState::Queued) d["ref"] = currentRef;
+  sendTo(nullptr, d);
+}
+
+void webOnPeer() { sendStatus(nullptr); }
+
+void webOnRange(RangeEvent ev, uint32_t seq, int rssi, int snr, uint32_t rttMs) {
+  StaticJsonDocument<192> d;
+  d["t"] = "rt";
+  d["ev"] = ev == RangeEvent::Sent ? "sent" : ev == RangeEvent::Result ? "result" : "timeout";
+  d["seq"] = seq;
+  if (ev == RangeEvent::Result) {
+    d["rssi"] = rssi;
+    d["snr"] = snr;
+    d["rtt"] = rttMs;
+  }
+  sendTo(nullptr, d);
+}
+
+void webOnCleared() {
+  StaticJsonDocument<32> d;
+  d["t"] = "cleared";
+  sendTo(nullptr, d);
+}
+
+void webScheduleRestart(uint32_t delayMs) { restartAt = millis() + delayMs; }

@@ -1,0 +1,117 @@
+#include "settings.h"
+#include <Preferences.h>
+#include "config.h"
+
+Settings settings;
+static Preferences prefs;
+static const char* kNs = "om";
+
+Settings settingsDefaults() {
+  Settings s;
+  s.nodeAddr = DEFAULT_NODE_ADDR;
+  s.peerAddr = DEFAULT_PEER_ADDR;
+  s.nodeName = "Node " + String(s.nodeAddr);
+  s.networkId = DEFAULT_NETWORK_ID;
+  s.channel = DEFAULT_CHANNEL;
+  s.apSsid = "OfflineMessenger-" + String(s.nodeAddr);
+  s.apPass = DEFAULT_AP_PASS;
+  s.sound = DEFAULT_SOUND;
+  return s;
+}
+
+void settingsLoad() {
+  Settings d = settingsDefaults();
+  prefs.begin(kNs, true);
+  settings.nodeName  = prefs.getString("name", d.nodeName);
+  settings.nodeAddr  = prefs.getUChar("addr", d.nodeAddr);
+  settings.peerAddr  = prefs.getUChar("peer", d.peerAddr);
+  settings.networkId = prefs.getUChar("net", d.networkId);
+  settings.channel   = prefs.getUChar("ch", d.channel);
+  settings.apSsid    = prefs.getString("ssid", d.apSsid);
+  settings.apPass    = prefs.getString("pass", d.apPass);
+  settings.sound     = prefs.getBool("sound", d.sound);
+  prefs.end();
+
+  String err;
+  if (!settingsValidate(settings, err)) {
+    Serial.printf("[CFG] Stored settings invalid (%s), using defaults\n", err.c_str());
+    settings = d;
+  }
+}
+
+bool settingsValidate(const Settings& s, String& error) {
+  if (s.nodeName.length() == 0 || s.nodeName.length() > MAX_NAME_LEN) {
+    error = "Name must be 1-" + String(MAX_NAME_LEN) + " characters";
+    return false;
+  }
+  if (s.nodeAddr < 1 || s.nodeAddr > 254 || s.peerAddr < 1 || s.peerAddr > 254) {
+    error = "Addresses must be 1-254";
+    return false;
+  }
+  if (s.nodeAddr == s.peerAddr) {
+    error = "This node and the other node need different addresses";
+    return false;
+  }
+#if TRANSPORT == TRANSPORT_LORA
+  if (!((s.networkId >= 3 && s.networkId <= 15) || s.networkId == 18)) {
+    error = "LoRa network ID must be 3-15 or 18";
+    return false;
+  }
+#else
+  if (s.networkId < 1) {
+    error = "Network ID must be 1-255";
+    return false;
+  }
+#endif
+  if (s.channel < 1 || s.channel > 13) {
+    error = "Channel must be 1-13";
+    return false;
+  }
+  if (s.apSsid.length() == 0 || s.apSsid.length() > 32) {
+    error = "Wi-Fi name must be 1-32 characters";
+    return false;
+  }
+  if (s.apPass.length() != 0 && (s.apPass.length() < 8 || s.apPass.length() > 63)) {
+    error = "Wi-Fi password must be 8-63 characters (or empty for an open network)";
+    return false;
+  }
+  return true;
+}
+
+bool settingsSave(const Settings& s, String& error) {
+  if (!settingsValidate(s, error)) return false;
+  bool loraChanged = s.nodeAddr != settings.nodeAddr || s.networkId != settings.networkId;
+  prefs.begin(kNs, false);
+  prefs.putString("name", s.nodeName);
+  prefs.putUChar("addr", s.nodeAddr);
+  prefs.putUChar("peer", s.peerAddr);
+  prefs.putUChar("net", s.networkId);
+  prefs.putUChar("ch", s.channel);
+  prefs.putString("ssid", s.apSsid);
+  prefs.putString("pass", s.apPass);
+  prefs.putBool("sound", s.sound);
+  if (loraChanged) prefs.putBool("loraDirty", true);
+  prefs.end();
+  settings = s;
+  return true;
+}
+
+void settingsFactoryReset() {
+  prefs.begin(kNs, false);
+  prefs.clear();
+  prefs.end();
+  settings = settingsDefaults();
+}
+
+bool settingsLoraNeedsApply() {
+  prefs.begin(kNs, true);
+  bool dirty = prefs.getBool("loraDirty", true);  // true on first boot
+  prefs.end();
+  return dirty;
+}
+
+void settingsLoraApplied() {
+  prefs.begin(kNs, false);
+  prefs.putBool("loraDirty", false);
+  prefs.end();
+}

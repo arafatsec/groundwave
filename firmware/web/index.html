@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0f1720">
+<title>Offline Messenger</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar">
+    <button class="peer" id="peerBtn" aria-label="Link details">
+      <div class="avatar" id="peerAvatar">?</div>
+      <div class="peer-text">
+        <div class="peer-name" id="peerName">Offline Messenger</div>
+        <div class="peer-status"><span class="dot" id="peerDot"></span><span id="peerStatus">Connecting to your node…</span></div>
+      </div>
+    </button>
+    <div class="top-actions">
+      <div class="bars" id="signalBars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <button class="icon-btn" id="rtBtn" aria-label="Range test" title="Range test">
+        <svg viewBox="0 0 24 24"><path d="M4.5 17.5a10.5 10.5 0 0 1 15 0M7.8 14.6a6 6 0 0 1 8.4 0M11 12.1a2 2 0 0 1 2 0"/><circle cx="12" cy="18" r="1.2"/></svg>
+      </button>
+      <button class="icon-btn" id="settingsBtn" aria-label="Settings" title="Settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="banner hidden" id="banner"></div>
+
+  <main id="chat" aria-live="polite">
+    <div class="empty hidden" id="empty">
+      <div class="empty-icon"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg></div>
+      <h2>No messages yet</h2>
+      <p>Messages travel node-to-node by radio.<br>No internet or SIM card needed.</p>
+    </div>
+    <div class="loading" id="loading"><span></span><span></span><span></span></div>
+    <div id="messages"></div>
+  </main>
+
+  <button class="new-pill hidden" id="newPill">New messages ↓</button>
+
+  <footer class="composer">
+    <textarea id="msgInput" rows="1" placeholder="Message" maxlength="600" enterkeyhint="send" disabled></textarea>
+    <button id="sendBtn" class="send-btn" aria-label="Send" disabled>
+      <svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"/></svg>
+    </button>
+    <div class="counter" id="counter"></div>
+  </footer>
+
+  <!-- Link details -->
+  <div class="sheet hidden" id="infoSheet" role="dialog" aria-label="Link details">
+    <div class="sheet-card">
+      <div class="sheet-head"><h3>Link details</h3><button class="icon-btn" data-close aria-label="Close">&times;</button></div>
+      <div class="section-label">Other node</div>
+      <dl class="kv">
+        <dt>Name</dt><dd id="kvPeerName">--</dd>
+        <dt>Status</dt><dd id="kvPeerState">--</dd>
+        <dt>Signal</dt><dd id="kvRssi">--</dd>
+        <dt>Last heard</dt><dd id="kvAgo">--</dd>
+      </dl>
+      <div class="section-label">This node</div>
+      <dl class="kv">
+        <dt>Name</dt><dd id="kvNode">--</dd>
+        <dt>Address</dt><dd id="kvAddr">--</dd>
+        <dt>Radio</dt><dd id="kvTransport">--</dd>
+        <dt>Frequency</dt><dd id="kvFreq">--</dd>
+        <dt>Network ID</dt><dd id="kvNet">--</dd>
+        <dt>Wi-Fi</dt><dd id="kvSsid">--</dd>
+        <dt>Undelivered</dt><dd id="kvPending">--</dd>
+        <dt>Phones connected</dt><dd id="kvClients">--</dd>
+        <dt>Free memory</dt><dd id="kvHeap">--</dd>
+        <dt>Uptime</dt><dd id="kvUptime">--</dd>
+        <dt>Firmware</dt><dd id="kvFw">--</dd>
+      </dl>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div class="sheet hidden" id="settingsSheet" role="dialog" aria-label="Settings">
+    <div class="sheet-card">
+      <div class="sheet-head"><h3>Settings</h3><button class="icon-btn" data-close aria-label="Close">&times;</button></div>
+
+      <div class="section-label">This phone</div>
+      <label class="switch-row">
+        <span>Notification sound</span>
+        <input type="checkbox" id="prefBeep"><i class="switch"></i>
+      </label>
+
+      <form id="settingsForm" autocomplete="off">
+        <div class="section-label">This node</div>
+        <label class="field"><span>Display name</span><input id="sName" maxlength="24" required></label>
+        <div class="row2">
+          <label class="field"><span>This node's address</span><input id="sAddr" type="number" min="1" max="254" required></label>
+          <label class="field"><span>Other node's address</span><input id="sPeer" type="number" min="1" max="254" required></label>
+        </div>
+        <div class="row2">
+          <label class="field"><span>Network ID</span><input id="sNet" type="number" min="1" max="255" required></label>
+          <label class="field" id="chField"><span>Radio channel</span><select id="sCh"></select></label>
+        </div>
+        <p class="hint">Both nodes need the same network ID and channel, with their addresses swapped (1 ↔ 2).</p>
+
+        <div class="section-label">Wi-Fi hotspot</div>
+        <label class="field"><span>Wi-Fi name</span><input id="sSsid" maxlength="32" required></label>
+        <label class="field"><span>Wi-Fi password</span><input id="sPass" type="password" minlength="8" maxlength="63" placeholder="Unchanged"></label>
+        <label class="switch-row">
+          <span>Open network (no password)</span>
+          <input type="checkbox" id="sOpen"><i class="switch"></i>
+        </label>
+        <label class="switch-row">
+          <span>Buzzer on the node</span>
+          <input type="checkbox" id="sSound"><i class="switch"></i>
+        </label>
+
+        <p class="form-error hidden" id="settingsError"></p>
+        <button class="btn primary wide" type="submit">Save and restart node</button>
+      </form>
+
+      <div class="section-label">Danger zone</div>
+      <button class="btn ghost wide danger" id="clearBtn">Clear chat history on this node</button>
+    </div>
+  </div>
+
+  <!-- Range test -->
+  <div class="sheet hidden" id="rtSheet" role="dialog" aria-label="Range test">
+    <div class="sheet-card">
+      <div class="sheet-head"><h3>Range test</h3><button class="icon-btn" data-close aria-label="Close">&times;</button></div>
+      <p class="hint">Pings the other node repeatedly. Walk away and watch signal and packet loss.</p>
+      <div class="rt-controls">
+        <select id="rtInterval">
+          <option value="500">Every 0.5 s</option>
+          <option value="1000" selected>Every 1 s</option>
+          <option value="2000">Every 2 s</option>
+          <option value="5000">Every 5 s</option>
+        </select>
+        <button class="btn primary" id="rtStartBtn">Start</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><span id="rtSent">0</span><label>Sent</label></div>
+        <div class="stat"><span id="rtRecv">0</span><label>Replies</label></div>
+        <div class="stat"><span id="rtLoss">0%</span><label>Loss</label></div>
+        <div class="stat"><span id="rtRssi">--</span><label>RSSI dBm</label></div>
+        <div class="stat"><span id="rtSnr">--</span><label>SNR dB</label></div>
+        <div class="stat"><span id="rtRtt">--</span><label>RTT ms</label></div>
+      </div>
+      <canvas id="rtChart" height="120"></canvas>
+      <div class="rt-log" id="rtLog"></div>
+    </div>
+  </div>
+
+  <!-- Restart overlay -->
+  <div class="overlay hidden" id="restartOverlay">
+    <div class="overlay-card">
+      <div class="spinner"></div>
+      <h3>Node is restarting</h3>
+      <p id="restartText">Reconnect this phone to the node's Wi-Fi if it doesn't reconnect by itself.</p>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+</div>
+<script src="/script.js"></script>
+</body>
+</html>

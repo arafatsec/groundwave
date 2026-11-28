@@ -1,0 +1,88 @@
+#include "console.h"
+#include "config.h"
+#include "settings.h"
+#include "transport.h"
+#include "web.h"
+
+namespace {
+String line;
+
+void printStatus() {
+  const PeerInfo& p = messengerPeer();
+  Serial.printf("[STATUS] %s (addr %u) -> peer %u, net %u, %s, fw %s\n", settings.nodeName.c_str(),
+                settings.nodeAddr, settings.peerAddr, settings.networkId, transportName(), FW_VERSION);
+  Serial.printf("[STATUS] Wi-Fi \"%s\" ch %u, peer %s", settings.apSsid.c_str(), settings.channel,
+                p.online() ? "ONLINE" : "offline");
+  if (p.everHeard) Serial.printf(" (%s, %d dBm, %ld ms ago)", p.displayName().c_str(), p.rssi, (long)p.agoMs());
+  Serial.printf(", pending %u, heap %u\n", (unsigned)messengerPendingCount(), ESP.getFreeHeap());
+}
+
+void printHelp() {
+  Serial.println(
+      "Commands:\n"
+      "  <text>        send a message\n"
+      "  /status       show node and peer status\n"
+      "  /name <name>  set this node's display name (restarts)\n"
+      "  /reboot       restart\n"
+      "  /factory      erase settings and restart");
+}
+
+void handle(String s) {
+  s.trim();
+  if (s.length() == 0) return;
+  if (s[0] != '/') {
+    String err;
+    if (!messengerSend(s.substring(0, MAX_TEXT_BYTES), err)) Serial.printf("[TX] Not sent: %s\n", err.c_str());
+    return;
+  }
+  if (s == "/help") printHelp();
+  else if (s == "/status") printStatus();
+  else if (s == "/reboot") webScheduleRestart(200);
+  else if (s == "/factory") {
+    settingsFactoryReset();
+    Serial.println("[CFG] Factory reset");
+    webScheduleRestart(200);
+  } else if (s.startsWith("/name ")) {
+    Settings n = settings;
+    n.nodeName = s.substring(6);
+    n.nodeName.trim();
+    String err;
+    if (settingsSave(n, err)) webScheduleRestart(200);
+    else Serial.printf("[CFG] %s\n", err.c_str());
+  } else {
+    Serial.println("Unknown command, try /help");
+  }
+}
+}  // namespace
+
+void consoleBegin() { Serial.println("[USB] Type a message and press Enter to send. /help for commands."); }
+
+void consoleLoop() {
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == '\n' || c == '\r') {
+      handle(line);
+      line = "";
+    } else if (line.length() < 300) {
+      line += c;
+    }
+  }
+}
+
+void consoleOnMessage(const ChatMessage& m) {
+  if (!m.outgoing) {
+    Serial.printf("[RX] %s: %s  (%d dBm)\n", messengerPeer().displayName().c_str(), m.text.c_str(), m.rssi);
+    return;
+  }
+  static const char* names[] = {"queued", "sending", "delivered", "FAILED", "?"};
+  if (m.state == MsgState::Sending) return;  // too chatty
+  Serial.printf("[TX] #%lu %s\n", (unsigned long)m.id, names[(int)m.state]);
+}
+
+void consoleOnPeer() {
+  static int lastOnline = -1;  // only report changes, not name updates
+  const PeerInfo& p = messengerPeer();
+  if ((int)p.online() == lastOnline) return;
+  lastOnline = p.online();
+  Serial.printf("[PEER] %s is %s\n", p.displayName().c_str(), p.online() ? "ONLINE" : "OFFLINE");
+}
