@@ -3,7 +3,8 @@
 // factory defaults and hardware constants.
 #pragma once
 
-#define FW_VERSION "2.2.0"
+#define FW_VERSION "2.3.0"
+#define PRODUCT_NAME "Groundwave"
 
 // ---------------------------------------------------------------- radio
 #define TRANSPORT_ESPNOW 1   // ESP32 built-in radio, no extra hardware
@@ -21,7 +22,7 @@
 #endif
 #define DEFAULT_NETWORK_ID  18          // RYLR998 accepts 3..15 or 18
 #define DEFAULT_CHANNEL     1           // Wi-Fi / ESP-NOW channel, both nodes must match
-#define DEFAULT_AP_PASS     "messenger" // 8+ chars, or "" for an open network
+#define DEFAULT_AP_PASS     "groundwave" // 8+ chars, or "" for an open network
 #define DEFAULT_SOUND       true
 
 // ---------------------------------------------------------------- pins

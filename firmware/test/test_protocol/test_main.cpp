@@ -2,7 +2,7 @@
 //   pio test -e node_a
 #include <Arduino.h>
 #include <unity.h>
-#include "../../OfflineMessenger/protocol.h"
+#include "../../Groundwave/protocol.h"
 
 using namespace om;
 
@@ -37,8 +37,8 @@ void test_header_layout() {
   Packet p = sample();
   uint8_t buf[kMaxFrame];
   encode(p, buf, sizeof(buf));
-  TEST_ASSERT_EQUAL('O', buf[0]);
-  TEST_ASSERT_EQUAL('M', buf[1]);
+  TEST_ASSERT_EQUAL('G', buf[0]);
+  TEST_ASSERT_EQUAL('W', buf[1]);
   TEST_ASSERT_EQUAL(kProtocolVersion, buf[2]);
   TEST_ASSERT_EQUAL_HEX8(0xEF, buf[7]);  // little endian id
   TEST_ASSERT_EQUAL_HEX8(0xBE, buf[8]);

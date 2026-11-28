@@ -4,7 +4,8 @@
 
 Settings settings;
 static Preferences prefs;
-static const char* kNs = "om";
+static const char* kNs = "gw";
+static const char* kLegacyNs = "om";  // pre-2.3 "Offline Messenger" builds
 
 Settings settingsDefaults() {
   Settings s;
@@ -13,13 +14,47 @@ Settings settingsDefaults() {
   s.nodeName = "Node " + String(s.nodeAddr);
   s.networkId = DEFAULT_NETWORK_ID;
   s.channel = DEFAULT_CHANNEL;
-  s.apSsid = "OfflineMessenger-" + String(s.nodeAddr);
+  s.apSsid = String(PRODUCT_NAME) + "-" + String(s.nodeAddr);
   s.apPass = DEFAULT_AP_PASS;
   s.sound = DEFAULT_SOUND;
   return s;
 }
 
+// Copy settings saved by an older build (namespace "om") so a firmware
+// update keeps the user's names and Wi-Fi password.
+static void migrateLegacy() {
+  prefs.begin(kNs, true);
+  bool haveNew = prefs.isKey("addr");
+  prefs.end();
+  if (haveNew) return;
+
+  Preferences old;
+  if (!old.begin(kLegacyNs, true)) return;
+  if (!old.isKey("addr")) {
+    old.end();
+    return;
+  }
+  prefs.begin(kNs, false);
+  prefs.putUChar("addr", old.getUChar("addr", DEFAULT_NODE_ADDR));
+  prefs.putUChar("peer", old.getUChar("peer", DEFAULT_PEER_ADDR));
+  prefs.putUChar("net", old.getUChar("net", DEFAULT_NETWORK_ID));
+  prefs.putUChar("ch", old.getUChar("ch", DEFAULT_CHANNEL));
+  // Old factory defaults ("OfflineMessenger-N" / "messenger") are replaced by the
+  // new Groundwave ones; only values the user customised are carried over.
+  String oldSsid = old.getString("ssid", "");
+  String oldPass = old.getString("pass", "messenger");
+  if (oldSsid.length() && !oldSsid.startsWith("OfflineMessenger-")) prefs.putString("ssid", oldSsid);
+  if (old.isKey("pass") && oldPass != "messenger") prefs.putString("pass", oldPass);
+  String oldName = old.getString("name", "");
+  if (oldName.length()) prefs.putString("name", oldName);
+  prefs.putBool("sound", old.getBool("sound", DEFAULT_SOUND));
+  prefs.end();
+  old.end();
+  Serial.println("[CFG] Migrated settings from previous firmware");
+}
+
 void settingsLoad() {
+  migrateLegacy();
   Settings d = settingsDefaults();
   prefs.begin(kNs, true);
   settings.nodeName  = prefs.getString("name", d.nodeName);

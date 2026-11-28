@@ -1,15 +1,15 @@
-# Protocols
+# Groundwave protocols
 
 ## 1. Radio packets (node ↔ node)
 
 ### ESP-NOW frame
 
-Broadcast to `FF:FF:FF:FF:FF:FF` on the configured Wi-Fi channel. Defined in [`protocol.h`](../firmware/OfflineMessenger/protocol.h).
+Broadcast to `FF:FF:FF:FF:FF:FF` on the configured Wi-Fi channel. Defined in [`protocol.h`](../firmware/Groundwave/protocol.h).
 
 | Byte | Field | Notes |
 |---|---|---|
-| 0–1 | magic | `'O' 'M'` |
-| 2 | version | `2` |
+| 0–1 | magic | `'G' 'W'` |
+| 2 | version | `3` |
 | 3 | network id | packets from other networks are ignored |
 | 4 | from | sender address (1–254) |
 | 5 | to | receiver address, `0xFF` = everyone |

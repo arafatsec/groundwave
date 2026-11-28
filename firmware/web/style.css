@@ -1,4 +1,4 @@
-/* Offline Messenger // ground-station theme.
+/* Groundwave // ground-station theme.
    No external fonts or assets: everything ships in the ESP32's flash. */
 :root {
   /* warm mission-control console: graphite, amber phosphor, bone, sage, oxide */
@@ -326,3 +326,10 @@ svg .fill { fill: currentColor; }
 @keyframes wave { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
 .peer-status .typing-status { color: var(--signal); }
 .peer-status span.typing-status { animation: beacon 1s infinite; }
+
+/* ---------------------------------------------------------------- brand mark */
+.brand {
+  font: 800 12px var(--mono); letter-spacing: .42em; color: var(--signal);
+  margin: 16px 0 -6px; padding-left: .42em;
+}
+.loading .brand { margin: 14px 0 -8px; }

@@ -1,4 +1,4 @@
-> **Archived design notes (v1, LoRa-only).** This is the original engineering write-up of the RYLR998 hardware: wiring, power, RF and range analysis. It is still the reference for building a LoRa node. The software described here has since been replaced by firmware v2; see the [main README](../README.md), [architecture](architecture.md) and [protocol](protocol.md). File names mentioned below (`lora_web_terminal.ino`) refer to the v1 code.
+> **Archived design notes (v1, LoRa-only, from when the project was called Offline Messenger).** This is the original engineering write-up of the RYLR998 hardware: wiring, power, RF and range analysis. It is still the reference for building a LoRa node. The software described here has since been replaced by firmware v2; see the [main README](../README.md), [architecture](architecture.md) and [protocol](protocol.md). File names mentioned below (`lora_web_terminal.ino`) refer to the v1 code.
 
 # Offline Messenger V1
 
@@ -697,7 +697,7 @@ If the Library Manager results are ambiguous, delete any old `ESPAsyncWebServer`
 
 ### 10.4 Firmware installation
 
-1. **Arduino IDE:** open [`firmware/OfflineMessenger/OfflineMessenger.ino`](../firmware/OfflineMessenger/OfflineMessenger.ino) (`web_ui.h` sits beside it). **PlatformIO:** open the `firmware/` folder and run `pio run -e node_a -t upload` for node 1 and `pio run -e node_b -t upload` for node 2; the address and SSID are set per node in `platformio.ini`, so step 2 is only needed for the Arduino IDE.
+1. **Arduino IDE:** open [`firmware/Groundwave/Groundwave.ino`](../firmware/Groundwave/Groundwave.ino) (`web_ui.h` sits beside it). **PlatformIO:** open the `firmware/` folder and run `pio run -e node_a -t upload` for node 1 and `pio run -e node_b -t upload` for node 2; the address and SSID are set per node in `platformio.ini`, so step 2 is only needed for the Arduino IDE.
 2. Edit the configuration block at the top of the `.ino`:
 
 ```cpp
@@ -876,8 +876,8 @@ esp32-lora-messenger/
 │   ├── platformio.ini                 PlatformIO build (ESP-NOW: node_a/node_b, LoRa: lora_a/lora_b)
 │   ├── web/                           Web UI source (index.html, style.css, script.js)
 │   ├── tools/build_web_ui.py          Packs web/ into web_ui.h before every build
-│   └── OfflineMessenger/
-│       ├── OfflineMessenger.ino       Firmware: Wi-Fi AP, HTTP/WebSocket server, LoRa AT driver, TX queue, range test, LED/buzzer
+│   └── Groundwave/
+│       ├── Groundwave.ino             Firmware: Wi-Fi AP, HTTP/WebSocket server, LoRa AT driver, TX queue, range test, LED/buzzer
 │       └── web_ui.h                   GENERATED from web/; kept in the repo for Arduino IDE users
 ├── tools/
 │   └── serial_passthrough/            USB <-> RYLR998 bridge for sending AT commands by hand
@@ -892,8 +892,8 @@ esp32-lora-messenger/
 
 | Path | Purpose |
 |---|---|
-| [`firmware/OfflineMessenger/OfflineMessenger.ino`](../firmware/OfflineMessenger/OfflineMessenger.ino) | Main firmware |
-| [`firmware/OfflineMessenger/web_ui.h`](../firmware/OfflineMessenger/web_ui.h) | Embedded web UI |
+| [`firmware/Groundwave/Groundwave.ino`](../firmware/Groundwave/Groundwave.ino) | Main firmware |
+| [`firmware/Groundwave/web_ui.h`](../firmware/Groundwave/web_ui.h) | Embedded web UI |
 | [`firmware/platformio.ini`](../firmware/platformio.ini) | PlatformIO build; sets address and SSID per node |
 | [`tools/serial_passthrough/serial_passthrough.ino`](../tools/serial_passthrough/serial_passthrough.ino) | Serial passthrough for module configuration/testing |
 | [`hardware/schematics/schematic_diagrams.pdf`](../hardware/schematics/schematic_diagrams.pdf) | Schematics |

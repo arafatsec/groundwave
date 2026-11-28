@@ -3,7 +3,7 @@
 (() => {
   const now = Date.now();
   let nextId = 100;
-  const settings = { name: "Node 1", addr: 1, peer: 2, net: 18, ch: 1, ssid: "OfflineMessenger-1", hasPass: true, sound: true, transport: "ESP-NOW" };
+  const settings = { name: "Node 1", addr: 1, peer: 2, net: 18, ch: 1, ssid: "Groundwave-1", hasPass: true, sound: true, transport: "ESP-NOW" };
   const history = [
     { id: nextId++, out: false, st: "received", text: "Hi! Can you read me?", ts: now - 3600e3 * 26, rssi: -48, snr: 40 },
     { id: nextId++, out: true, st: "delivered", text: "Loud and clear 👋", ts: now - 3600e3 * 26 + 60e3 },
@@ -21,7 +21,7 @@
       setTimeout(() => {
         this.readyState = 1;
         this.onopen && this.onopen();
-        this.emit({ t: "init", fw: "2.2.0", transport: "ESP-NOW", freq: 2412000000, maxText: 200,
+        this.emit({ t: "init", fw: "2.3.0", transport: "ESP-NOW", freq: 2412000000, maxText: 200,
           node: { name: settings.name, addr: 1, peer: 2, net: 18, ssid: settings.ssid } });
         this.emit({ t: "history", first: true, done: true, msgs: history });
         this.status();

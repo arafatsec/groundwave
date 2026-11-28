@@ -1,6 +1,6 @@
-# Offline Messenger
+# Groundwave
 
-**Text chat between two ESP32 boards with no internet, no router and no SIM card.**
+**Off-grid text messaging between two ESP32 radio nodes: no internet, no router, no SIM card.**
 
 Each phone connects to its own ESP32's Wi-Fi hotspot and opens a chat page. The two ESP32s pass messages to each other directly by radio: either the ESP32's **built-in radio (ESP-NOW)**, so two bare boards are all you need, or a **REYAX RYLR998 LoRa module** for kilometre range.
 
@@ -8,7 +8,7 @@ Each phone connects to its own ESP32's Wi-Fi hotspot and opens a chat page. The 
  Phone A ──Wi-Fi──▶ ESP32 node 1  ◀── ESP-NOW / LoRa radio ──▶  ESP32 node 2 ◀──Wi-Fi── Phone B
 ```
 
-![Firmware build](https://img.shields.io/badge/firmware-v2.2.0-ffad1f) ![Platform](https://img.shields.io/badge/platform-ESP32-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey)
+![Firmware build](https://img.shields.io/badge/firmware-v2.3.0-ffad1f) ![Platform](https://img.shields.io/badge/platform-ESP32-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 ---
 
@@ -47,11 +47,11 @@ pio run -e node_a -t upload     # first board  -> node 1
 pio run -e node_b -t upload     # second board -> node 2
 ```
 
-With LoRa modules fitted, use `lora_a` / `lora_b` instead. Arduino IDE users can open `firmware/OfflineMessenger/OfflineMessenger.ino`; see [Arduino IDE](#arduino-ide) below.
+With LoRa modules fitted, use `lora_a` / `lora_b` instead. Arduino IDE users can open `firmware/Groundwave/Groundwave.ino`; see [Arduino IDE](#arduino-ide) below.
 
 ### 2. Chat
 
-1. On phone A, join Wi-Fi **`OfflineMessenger-1`**; on phone B, join **`OfflineMessenger-2`**. The default password is **`messenger`**.
+1. On phone A, join Wi-Fi **`Groundwave-1`**; on phone B, join **`Groundwave-2`**. The default password is **`groundwave`**.
 2. The chat opens automatically. If it doesn't, browse to **http://192.168.4.1**.
 3. If the phone warns that the network has no internet, choose **stay connected** / **use network as is**.
 
@@ -72,20 +72,20 @@ Everything is set from **⚙ Settings** in the web page and stored in the board'
 | Other node's address | `2` / `1` | must be swapped on the two nodes |
 | Network ID | `18` | same on both nodes; LoRa allows 3–15 or 18 |
 | Radio channel | `1` | ESP-NOW only, same on both nodes |
-| Wi-Fi name | `OfflineMessenger-1` / `-2` | |
-| Wi-Fi password | `messenger` | 8–63 characters, or an open network |
+| Wi-Fi name | `Groundwave-1` / `-2` | |
+| Wi-Fi password | `groundwave` | 8–63 characters, or an open network |
 | Buzzer | on | |
 
 **Factory reset:** hold the **BOOT** button for 5 seconds while the node is running, or type `/factory` in the serial console.
 
-Compile-time options (pins, timing, limits) are in [`firmware/OfflineMessenger/config.h`](firmware/OfflineMessenger/config.h).
+Compile-time options (pins, timing, limits) are in [`firmware/Groundwave/config.h`](firmware/Groundwave/config.h).
 
 ## Project structure
 
 ```
 ├── firmware/
-│   ├── OfflineMessenger/        Firmware (Arduino sketch, also built by PlatformIO)
-│   │   ├── OfflineMessenger.ino   setup/loop and module wiring
+│   ├── Groundwave/              Firmware (Arduino sketch, also built by PlatformIO)
+│   │   ├── Groundwave.ino         setup/loop and module wiring
 │   │   ├── config.h               defaults, pins, timing
 │   │   ├── settings.*             settings stored in NVS flash
 │   │   ├── protocol.h             over-the-air packet format
@@ -126,7 +126,7 @@ More detail:
 
 1. Install the **esp32** board package (Espressif) and select **ESP32 Dev Module**.
 2. Install the libraries **ESPAsyncWebServer** and **AsyncTCP** (both by *ESP32Async*), and **ArduinoJson 6.x**.
-3. Open `firmware/OfflineMessenger/OfflineMessenger.ino` and upload it to both boards.
+3. Open `firmware/Groundwave/Groundwave.ino` and upload it to both boards.
 4. On the second board, open ⚙ Settings and swap the addresses (this node `2`, other node `1`), or set `DEFAULT_NODE_ADDR` / `DEFAULT_PEER_ADDR` in `config.h` before uploading.
 5. For LoRa, set `#define TRANSPORT TRANSPORT_LORA` in `config.h`.
 

@@ -1,4 +1,4 @@
-# Hardware
+# Groundwave hardware
 
 Build **two** nodes.
 
@@ -39,4 +39,4 @@ That's all: the radio is built into the ESP32.
 | Buzzer | 33 | buzzer +, buzzer − to GND |
 | BOOT button | 0 | on-board; hold 5 s = factory reset |
 
-Pins are defined in [`firmware/OfflineMessenger/config.h`](../firmware/OfflineMessenger/config.h). Schematics: [schematics/schematic_diagrams.pdf](schematics/schematic_diagrams.pdf). Wiring, power and RF background: [docs/lora-rylr998-design-notes.md](../docs/lora-rylr998-design-notes.md).
+Pins are defined in [`firmware/Groundwave/config.h`](../firmware/Groundwave/config.h). Schematics: [schematics/schematic_diagrams.pdf](schematics/schematic_diagrams.pdf). Wiring, power and RF background: [docs/lora-rylr998-design-notes.md](../docs/lora-rylr998-design-notes.md).

@@ -1,4 +1,4 @@
-# Architecture
+# Groundwave architecture
 
 ## System
 
@@ -19,7 +19,7 @@ All code runs on the Arduino `loop()` task, except the two callbacks noted below
 
 | Module | Responsibility |
 |---|---|
-| `OfflineMessenger.ino` | Boot sequence, main loop, event fan-out to web and console, BOOT-button factory reset |
+| `Groundwave.ino` | Boot sequence, main loop, event fan-out to web and console, BOOT-button factory reset |
 | `config.h` | Version, factory defaults, pins, limits, per-transport timing |
 | `settings.*` | Settings stored in NVS (Preferences), with validation |
 | `protocol.h` | Packet encode/decode and duplicate window. Header-only and unit-tested |

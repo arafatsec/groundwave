@@ -8,8 +8,10 @@ const char INDEX_HTML[] PROGMEM = R"RAWLITERAL(
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#04070c">
-<title>Offline Messenger // Ground Station</title>
+<meta name="theme-color" content="#0e0d0b">
+<meta name="application-name" content="Groundwave">
+<meta name="description" content="Groundwave: off-grid text messaging between two ESP32 radio nodes.">
+<title>Groundwave // Ground Station</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -58,11 +60,13 @@ const char INDEX_HTML[] PROGMEM = R"RAWLITERAL(
   <main id="chat" aria-live="polite">
     <div class="empty hidden" id="empty">
       <div class="radar"><div class="sweep"></div><i></i><i></i><i></i></div>
+      <div class="brand">GROUNDWAVE</div>
       <h2>CHANNEL CLEAR</h2>
       <p>No transmissions logged.<br>Messages travel node-to-node by radio. No internet, no SIM.</p>
     </div>
     <div class="loading" id="loading">
       <div class="radar small"><div class="sweep"></div><i></i><i></i></div>
+      <div class="brand">GROUNDWAVE</div>
       <p>ESTABLISHING UPLINK<span class="ell"></span></p>
     </div>
     <div id="messages"></div>
@@ -206,7 +210,7 @@ const char INDEX_HTML[] PROGMEM = R"RAWLITERAL(
 )RAWLITERAL";
 
 const char STYLE_CSS[] PROGMEM = R"RAWLITERAL(
-/* Offline Messenger // ground-station theme.
+/* Groundwave // ground-station theme.
    No external fonts or assets: everything ships in the ESP32's flash. */
 :root {
   /* warm mission-control console: graphite, amber phosphor, bone, sage, oxide */
@@ -535,10 +539,17 @@ svg .fill { fill: currentColor; }
 .peer-status .typing-status { color: var(--signal); }
 .peer-status span.typing-status { animation: beacon 1s infinite; }
 
+/* ---------------------------------------------------------------- brand mark */
+.brand {
+  font: 800 12px var(--mono); letter-spacing: .42em; color: var(--signal);
+  margin: 16px 0 -6px; padding-left: .42em;
+}
+.loading .brand { margin: 14px 0 -8px; }
+
 )RAWLITERAL";
 
 const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
-// Offline Messenger web client // ground-station UI.
+// Groundwave web client // ground-station UI.
 // Talks to the node over the WebSocket API described in docs/protocol.md.
 // The node is the source of truth for the chat history; this page renders it.
 (() => {
@@ -563,8 +574,8 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
   };
 
   const prefs = {
-    get beep() { return localStorage.getItem("om-beep") !== "0"; },
-    set beep(v) { localStorage.setItem("om-beep", v ? "1" : "0"); },
+    get beep() { return localStorage.getItem("gw-beep") !== "0"; },
+    set beep(v) { localStorage.setItem("gw-beep", v ? "1" : "0"); },
   };
 
   // ------------------------------------------------------------------ formatting
@@ -928,7 +939,7 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
     $("kvFreq").textContent = `${mhz} MHz`;
     $("kvNet").textContent = i.node.net;
     $("kvSsid").textContent = i.node.ssid;
-    $("kvFw").textContent = "v" + i.fw;
+    $("kvFw").textContent = "Groundwave v" + i.fw;
     setTm("tmFreq", `${mhz} MHz`);
     $("chField").classList.toggle("hidden", i.transport !== "ESP-NOW");
   }

@@ -1,7 +1,7 @@
 // Over-the-air packet format. Header-only and hardware-independent so it can be
 // unit-tested (see firmware/test/test_protocol).
 //
-//   byte 0-1  magic 'O','M'
+//   byte 0-1  magic 'G','W'
 //   byte 2    protocol version
 //   byte 3    network id
 //   byte 4    from address
@@ -19,9 +19,9 @@
 
 namespace om {
 
-constexpr uint8_t kMagic0 = 'O';
-constexpr uint8_t kMagic1 = 'M';
-constexpr uint8_t kProtocolVersion = 2;
+constexpr uint8_t kMagic0 = 'G';
+constexpr uint8_t kMagic1 = 'W';
+constexpr uint8_t kProtocolVersion = 3;
 constexpr uint8_t kBroadcast = 0xFF;
 constexpr size_t kHeaderSize = 9;
 constexpr size_t kMaxFrame = 250;                    // ESP-NOW v1 limit

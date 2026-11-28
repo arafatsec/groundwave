@@ -3,8 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#04070c">
-<title>Offline Messenger // Ground Station</title>
+<meta name="theme-color" content="#0e0d0b">
+<meta name="application-name" content="Groundwave">
+<meta name="description" content="Groundwave: off-grid text messaging between two ESP32 radio nodes.">
+<title>Groundwave // Ground Station</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -53,11 +55,13 @@
   <main id="chat" aria-live="polite">
     <div class="empty hidden" id="empty">
       <div class="radar"><div class="sweep"></div><i></i><i></i><i></i></div>
+      <div class="brand">GROUNDWAVE</div>
       <h2>CHANNEL CLEAR</h2>
       <p>No transmissions logged.<br>Messages travel node-to-node by radio. No internet, no SIM.</p>
     </div>
     <div class="loading" id="loading">
       <div class="radar small"><div class="sweep"></div><i></i><i></i></div>
+      <div class="brand">GROUNDWAVE</div>
       <p>ESTABLISHING UPLINK<span class="ell"></span></p>
     </div>
     <div id="messages"></div>

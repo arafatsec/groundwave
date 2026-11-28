@@ -1,4 +1,4 @@
-// Offline Messenger web client // ground-station UI.
+// Groundwave web client // ground-station UI.
 // Talks to the node over the WebSocket API described in docs/protocol.md.
 // The node is the source of truth for the chat history; this page renders it.
 (() => {
@@ -23,8 +23,8 @@
   };
 
   const prefs = {
-    get beep() { return localStorage.getItem("om-beep") !== "0"; },
-    set beep(v) { localStorage.setItem("om-beep", v ? "1" : "0"); },
+    get beep() { return localStorage.getItem("gw-beep") !== "0"; },
+    set beep(v) { localStorage.setItem("gw-beep", v ? "1" : "0"); },
   };
 
   // ------------------------------------------------------------------ formatting
@@ -388,7 +388,7 @@
     $("kvFreq").textContent = `${mhz} MHz`;
     $("kvNet").textContent = i.node.net;
     $("kvSsid").textContent = i.node.ssid;
-    $("kvFw").textContent = "v" + i.fw;
+    $("kvFw").textContent = "Groundwave v" + i.fw;
     setTm("tmFreq", `${mhz} MHz`);
     $("chField").classList.toggle("hidden", i.transport !== "ESP-NOW");
   }

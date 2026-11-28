@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.3.0 (2026-11-28)
+
+### Changed
+- **Project renamed to Groundwave** (formerly Offline Messenger): firmware, UI, docs, sketch folder
+  (`firmware/Groundwave/Groundwave.ino`), default Wi-Fi names `Groundwave-1` / `Groundwave-2`, and the
+  default password `groundwave`.
+- Radio packets now start with magic `GW`, protocol version 3. Update both nodes together.
+- Settings storage renamed; settings saved by older firmware are migrated automatically on first boot.
+
 ## 2.2.0 (2026-11-28)
 
 ### Added

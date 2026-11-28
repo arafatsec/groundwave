@@ -1,4 +1,4 @@
-// Offline Messenger: text chat between two ESP32 nodes with no internet.
+// Groundwave: text chat between two ESP32 nodes with no internet.
 //
 // Each phone joins its own node's Wi-Fi and opens http://192.168.4.1; the
 // nodes relay messages to each other over ESP-NOW (built-in radio) or a
@@ -54,7 +54,7 @@ static void serviceBootButton() {
 void setup() {
   Serial.begin(115200);
   delay(200);
-  Serial.printf("\n[BOOT] Offline Messenger v%s\n", FW_VERSION);
+  Serial.printf("\n[BOOT] Groundwave v%s\n", FW_VERSION);
   pinMode(PIN_BOOT_BTN, INPUT_PULLUP);
 
   settingsLoad();

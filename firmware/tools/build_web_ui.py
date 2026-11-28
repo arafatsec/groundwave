@@ -1,4 +1,4 @@
-"""Pack firmware/web/{index.html,style.css,script.js} into OfflineMessenger/web_ui.h.
+"""Pack firmware/web/{index.html,style.css,script.js} into Groundwave/web_ui.h.
 
 Runs automatically as a PlatformIO pre-build script, or by hand:
     python tools/build_web_ui.py      (from the firmware/ folder)
@@ -12,7 +12,7 @@ except NameError:
     ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 WEB = os.path.join(ROOT, "web")
-OUT = os.path.join(ROOT, "OfflineMessenger", "web_ui.h")
+OUT = os.path.join(ROOT, "Groundwave", "web_ui.h")
 PARTS = [("INDEX_HTML", "index.html"), ("STYLE_CSS", "style.css"), ("SCRIPT_JS", "script.js")]
 
 
