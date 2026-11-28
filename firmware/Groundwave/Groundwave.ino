@@ -15,24 +15,71 @@
 //   web.*               Wi-Fi AP, captive DNS, HTTP + WebSocket API
 //   console.*           USB serial chat and commands
 //   indicator.*         status signals: WS2812 LED + passive buzzer patterns
-//
-// Based on the original LoRa web terminal by SciCraft.
+//   display.*           1.54" e-paper: Wi-Fi QR, link, battery, last message, SOS
+//   battery.*           cell voltage on GPIO35
 
+#include "battery.h"
 #include "config.h"
 #include "console.h"
+#include "display.h"
 #include "indicator.h"
 #include "messenger.h"
 #include "secure.h"
 #include "settings.h"
+#include "transport.h"
 #include "web.h"
 
 static uint32_t bootBtnDownAt = 0;
 static uint32_t sosBtnDownAt = 0;
 static bool sosFired = false;
 
+// e-paper bookkeeping: unread incoming messages and the newest one
+static uint32_t lastIncomingId = 0;
+static uint8_t unread = 0;
+static bool sosAlert = false;
+static uint32_t sosAt = 0;
+static String lastText;
+
 static void onMessage(const ChatMessage& m) {
   webOnMessage(m);
   consoleOnMessage(m);
+  if (!m.outgoing && m.id > lastIncomingId) {   // a new incoming message (not a state update)
+    lastIncomingId = m.id;
+    lastText = m.text;
+    if (unread < 255) unread++;
+    if (m.text.startsWith(kSosMarker)) {
+      sosAlert = true;
+      sosAt = millis();
+    }
+  }
+}
+
+// Feed the e-paper task a snapshot; it only redraws when something changed.
+static void serviceDisplay() {
+  static uint32_t last = 0;
+  if (millis() - last < 1000) return;
+  last = millis();
+  if (webClientCount() > 0) unread = 0;   // a phone has the chat open
+  if (sosAlert && (unread == 0 || millis() - sosAt > 10UL * 60 * 1000)) sosAlert = false;
+
+  DisplayState s = {};
+  const PeerInfo& p = messengerPeer();
+  strlcpy(s.nodeName, settings.nodeName.c_str(), sizeof(s.nodeName));
+  strlcpy(s.peerName, p.displayName().c_str(), sizeof(s.peerName));
+  s.peerOnline = p.online();
+  s.peerRssi = p.online() ? (int8_t)constrain(p.rssi / 5 * 5, -127, 0) : 0;   // 5 dB steps: fewer redraws
+  int b = batteryPercent();
+  s.battPct = b < 0 ? -1 : (int8_t)(b / 5 * 5);
+  strlcpy(s.ssid, settings.apSsid.c_str(), sizeof(s.ssid));
+  strlcpy(s.pass, settings.apPass.c_str(), sizeof(s.pass));
+  strlcpy(s.transport, transportName(), sizeof(s.transport));
+  if (lastText.length()) {
+    strlcpy(s.lastFrom, p.displayName().c_str(), sizeof(s.lastFrom));
+    strlcpy(s.lastText, lastText.c_str(), sizeof(s.lastText));
+  }
+  s.unread = unread;
+  s.sos = sosAlert;
+  displayUpdate(s);
 }
 
 static void onPeer() {
@@ -83,6 +130,7 @@ void setup() {
                 settings.peerAddr, settings.networkId);
 
   indicatorBegin();
+  batteryBegin();
   webBegin();  // Wi-Fi must be up before ESP-NOW starts
 
   secureBegin();  // derive the radio key before any frame is sent
@@ -95,6 +143,7 @@ void setup() {
   messengerBegin(ev);
 
   consoleBegin();
+  displayBegin();   // own task; harmless with no panel attached
 }
 
 void loop() {
@@ -104,4 +153,5 @@ void loop() {
   indicatorLoop();
   serviceBootButton();
   serviceSosButton();
+  serviceDisplay();
 }

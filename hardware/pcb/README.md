@@ -40,6 +40,7 @@ Upload the Gerber zip and use these settings: 2 layers, 1.6 mm, any colour, HASL
 | Buzzer | J4, R2 100 Ω | GPIO25 → piezo |
 | SOS button | J5 | GPIO32 to GND (internal pull-up) |
 | GPS (reserved) | J6 | 3V3, ESP TX GPIO33, ESP RX GPIO34, GND |
+| E-paper display | J9 (JST-PH 8-pin) | 3V3, GND, DIN←GPIO23, CLK←GPIO18, CS←GPIO26, DC←GPIO4, RST←GPIO14, BUSY→GPIO13 |
 
 All off-board parts use **JST-PH 2.0 mm** connectors, so the cover (LED, buzzer, button) unplugs from the board.
 
@@ -47,7 +48,7 @@ All off-board parts use **JST-PH 2.0 mm** connectors, so the cover (LED, buzzer,
 
 1. Resistors R1–R4 and diode D1 (stripe = cathode, toward "K").
 2. C2, then C1 (long leg = +, marked on the silkscreen).
-3. JST connectors J3–J8, then the pin sockets J1, J2 and U2.
+3. JST connectors J3–J9, then the pin sockets J1, J2 and U2.
 4. Check with a multimeter that 3V3 and GND are **not** shorted, then plug in the DevKit and the RYLR998.
 
 ## Before ordering: verify against your parts

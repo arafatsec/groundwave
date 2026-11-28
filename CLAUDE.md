@@ -2,11 +2,12 @@
 
 Formerly "Offline Messenger" (renamed in v2.3.0).
 
-Two-node text chat with no internet. Each phone joins its node's Wi-Fi AP (Wi-Fi `Groundwave-1`/`-2`, password `groundwave`, http://192.168.4.1). Nodes talk over ESP-NOW (default) or a REYAX RYLR998 LoRa module. Firmware v2.5.0; see README.md, docs/architecture.md and docs/protocol.md.
+Two-node text chat with no internet. Each phone joins its node's Wi-Fi AP (Wi-Fi `Groundwave-1`/`-2`, password `groundwave`, http://192.168.4.1). Nodes talk over ESP-NOW (default) or a REYAX RYLR998 LoRa module. Firmware v2.6.0 (local, not pushed); see README.md, docs/architecture.md and docs/protocol.md.
 
 ## Status (last session: 2026-11-28)
 - **v2.5.0 is on GitHub** at github.com/arafatsec/groundwave (public; commits use the user's GitHub noreply email). Both boards run v2.5.0.
 - **Verified on the boards:** chat both ways, store-and-forward, delivery/seen receipts, typing, SOS over the radio, AES-256-GCM link (wrong-key test rejected every frame), settings persist across flashes, 15 unit tests pass.
+- **v2.6.0 (2026-11-29, local commit):** 1.54" e-paper (GxEPD2_154_D67, own FreeRTOS task, Wi-Fi QR via the core's esp_qrcode), battery on GPIO35, PCB J9, cover with display window + 66x44 solar sticker recess, CN3791 MPPT + 5 V boost. Builds (85% flash); **not flashed yet** (boards were unplugged) and no display/panel hardware yet.
 - **Not verified yet:**
   - The two-way link test and the SOS app button (only in the UI preview).
   - The WS2812 LED, buzzer and SOS button pins (no parts wired yet).
@@ -43,7 +44,7 @@ Two-node text chat with no internet. Each phone joins its node's Wi-Fi AP (Wi-Fi
 - Libraries: ESP32Async/AsyncTCP and ESP32Async/ESPAsyncWebServer (the me-no-dev forks don't build on core 3.x).
 
 ## LoRa notes (for when modules arrive)
-- Groundwave Node v1 pins (hardware/README.md): LoRa UART2 RX=GPIO16, TX=GPIO17; WS2812 LED GPIO27; passive buzzer GPIO25; SOS button GPIO32; GPS reserved GPIO34/33. RYLR998 runs on 3.3 V only; default band 867 MHz (Bangladesh 866-868).
+- Groundwave Node v1 pins (hardware/README.md): LoRa UART2 RX=GPIO16, TX=GPIO17; e-paper CLK 18, DIN 23, CS 26, DC 4, RST 14, BUSY 13; WS2812 LED GPIO27; passive buzzer GPIO25; SOS button GPIO32; GPS reserved GPIO34/33. RYLR998 runs on 3.3 V only; default band 867 MHz (Bangladesh 866-868).
 - The module allows one AT+SEND in flight, so transport_lora.cpp queues commands. Frames are the encrypted binary frame, base64-encoded. `/at <cmd>` in the console talks to the module.
 - RYLR998 network ID must be 3–15 or 18.
 - Since v2.5 no SciCraft files remain in the tree (only in history before 2.5); CREDITS.md thanks SciCraft and LICENSE keeps his notice for that history.

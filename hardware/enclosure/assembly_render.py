@@ -5,7 +5,7 @@
 Uses the real KiCad 3D export of the carrier board (hardware/pcb/out/groundwave-carrier.glb,
 regenerate with `kicad-cli pcb export glb`) and dimensionally modelled modules:
 ESP32 DevKitC on its sockets, RYLR998 LoRa standing in its socket, 2 x 18650 cells in
-holders, and the charger/boost module, plus the cables between them.
+holders, the CN3791 MPPT charger and the 5 V boost board, plus the cables between them.
 Requires: pip install manifold3d numpy matplotlib trimesh
 """
 import os
@@ -109,14 +109,26 @@ def batteries():
 
 
 def charger():
+    """CN3791 MPPT solar charger board: panel in, 1S Li-ion out."""
     x0, y0 = E.WALL + E.CHARGER["x"], E.WALL + E.CHARGER["y"]
     l, w, z = E.CHARGER["l"], E.CHARGER["w"], E.FLOOR
     pcb = box(x0, y0, z, x0 + l, y0 + w, z + 1.6)
-    inductor = box(x0 + 14, y0 + 9, z + 1.6, x0 + 21, y0 + 16, z + 5.0)
-    ic = box(x0 + 23, y0 + 10, z + 1.6, x0 + 28, y0 + 15, z + 2.6)
-    usbc = box(x0 + l - 7.5, y0 + w / 2 - 4.5, z + 1.6, x0 + l + 0.5, y0 + w / 2 + 4.5, z + 4.8)
+    inductor = box(x0 + 15, y0 + 8, z + 1.6, x0 + 23, y0 + 16, z + 5.5)
+    ic = box(x0 + 25, y0 + 10, z + 1.6, x0 + 30, y0 + 14, z + 2.8)
+    trim = box(x0 + 6, y0 + 16, z + 1.6, x0 + 11, y0 + 21, z + 5.0)
+    terms = box(x0 + l - 8, y0 + 3, z + 1.6, x0 + l, y0 + w - 3, z + 9.0)
     leds = box(x0 + 4, y0 + 4, z + 1.6, x0 + 6, y0 + 5.2, z + 2.4) + box(x0 + 8, y0 + 4, z + 1.6, x0 + 10, y0 + 5.2, z + 2.4)
-    return [(pcb, "#1d4f9e"), (inductor, "#202226"), (ic, "#0e0f12"), (usbc, "#d4d6da"), (leds, "#d8452f")]
+    return [(pcb, "#1d4f9e"), (inductor, "#202226"), (ic, "#0e0f12"), (trim, "#2f6fd0"), (terms, "#2f8a4a"), (leds, "#d8452f")]
+
+
+def boost():
+    """5 V boost converter (battery -> carrier J7)."""
+    x0, y0 = E.WALL + E.BOOST["x"], E.WALL + E.BOOST["y"]
+    l, w, z = E.BOOST["l"], E.BOOST["w"], E.FLOOR
+    pcb = box(x0, y0, z, x0 + l, y0 + w, z + 1.6)
+    inductor = box(x0 + 13, y0 + 5, z + 1.6, x0 + 19, y0 + 11, z + 4.5)
+    caps = box(x0 + 5, y0 + 4, z + 1.6, x0 + 9, y0 + 8, z + 3.0) + box(x0 + l - 9, y0 + 4, z + 1.6, x0 + l - 5, y0 + 8, z + 3.0)
+    return [(pcb, "#1f6a3a"), (inductor, "#202226"), (caps, "#d6c27a")]
 
 
 def cables():
@@ -130,14 +142,18 @@ def cables():
     gap_y = E.WALL + E.BATTERY["y"] + E.BATTERY["w"] + 2.5  # channel between battery bay and charger
     edge_y = E.PCB_Y0 + 3.0                                 # along the PCB's bottom edge
     red, black, yellow = "#c8382c", "#151618", "#e0a030"
+    ox, oy = E.WALL + E.BOOST["x"], E.WALL + E.BOOST["y"]   # boost board
     return [
-        # battery -> charger (short pair)
-        (wire([(bx, E.WALL + 2 + 31.5, E.FLOOR + 14), (bx + 1, gap_y, f), (cx + 30, cy + 3, f), (cx + 30, cy + 6, E.FLOOR + 2.4)]), red),
-        (wire([(bx - 2, E.WALL + 2 + 31.5, E.FLOOR + 14), (bx - 1, gap_y + 1.8, f), (cx + 27, cy + 3, f), (cx + 27, cy + 6, E.FLOOR + 2.4)]), black),
-        # charger 5 V out -> J7, through the channel and along the PCB edge
-        (wire([(cx + 4, cy + 4, E.FLOOR + 2.4), (cx - 2, gap_y, f), (E.PCB_X0 + 62, gap_y, f), (E.PCB_X0 + 61, edge_y, top + 2),
+        # battery <-> charger BAT terminals (short pair)
+        (wire([(bx, E.WALL + 2 + 31.5, E.FLOOR + 14), (bx + 1, gap_y, f), (cx + 34, cy + 3, f), (cx + 34, cy + 6, E.FLOOR + 6)]), red),
+        (wire([(bx - 2, E.WALL + 2 + 31.5, E.FLOOR + 14), (bx - 1, gap_y + 1.8, f), (cx + 36, cy + 3, f), (cx + 36, cy + 9, E.FLOOR + 6)]), black),
+        # charger BAT -> boost input
+        (wire([(cx + 34, cy + 22, E.FLOOR + 6), (cx + 30, cy + 25, f), (ox + 30, oy + 15, f), (ox + 30, oy + 12, E.FLOOR + 2.4)]), red),
+        (wire([(cx + 36, cy + 22, E.FLOOR + 6), (cx + 31, cy + 26.5, f), (ox + 28, oy + 16.5, f), (ox + 28, oy + 12, E.FLOOR + 2.4)]), black),
+        # boost 5 V out -> J7, through the channel and along the PCB edge
+        (wire([(ox + 3, oy + 4, E.FLOOR + 2.4), (ox - 1, gap_y, f), (E.PCB_X0 + 62, gap_y, f), (E.PCB_X0 + 61, edge_y, top + 2),
                (j7[0] + 4, edge_y, top + 2), j7]), red),
-        (wire([(cx + 4, cy + 7, E.FLOOR + 2.4), (cx - 2, gap_y + 1.8, f), (E.PCB_X0 + 63, gap_y + 1.8, f), (E.PCB_X0 + 62.5, edge_y + 1.8, top + 2),
+        (wire([(ox + 3, oy + 7, E.FLOOR + 2.4), (ox - 2, gap_y + 1.8, f), (E.PCB_X0 + 63, gap_y + 1.8, f), (E.PCB_X0 + 62.5, edge_y + 1.8, top + 2),
                (j7[0] + 6, edge_y + 1.8, top + 2), (j7[0] + 2, j7[1], j7[2])]), black),
         # battery + -> J8 sense
         (wire([(bx - 4, E.WALL + 2 + 31.5, E.FLOOR + 14), (bx - 3, gap_y + 3.6, f), (E.PCB_X0 + 64, gap_y + 3.6, f),
@@ -147,12 +163,12 @@ def cables():
 
 def main():
     body, cover, gasket = E.make_body(), E.make_cover(), E.make_gasket()
-    internals = pcb_parts() + devkit() + lora() + batteries() + charger() + cables()
+    internals = pcb_parts() + devkit() + lora() + batteries() + charger() + boost() + cables()
     ren = os.path.join(HERE, "renders")
     charcoal, chalk = "#3a3d42", "#ece9e2"
 
     E.render([(body, charcoal)] + internals, os.path.join(ren, "assembly-open.png"), "Inside the Groundwave Node",
-             "Carrier PCB · ESP32 DevKitC · RYLR998 LoRa · 2 × 18650 · solar charger", elev=48, azim=-62, margin=0.13)
+             "Carrier PCB · ESP32 DevKitC · RYLR998 LoRa · 2 × 18650 · MPPT charger · 5 V boost", elev=48, azim=-62, margin=0.13)
 
     lift = 70.0
     cap = E.make_sos_cap().translate((E.SOS["x"], E.CY, E.COVER_H - E.SOS["well_depth"]))
@@ -160,7 +176,8 @@ def main():
     zc = E.BODY_H + lift
     E.render([(body, charcoal)] + internals +
              [(gasket.translate((0, 0, E.BODY_H + lift * 0.45)), "#2a2c30"), (cover.translate((0, 0, zc)), chalk),
-              (ink.translate((0, 0, zc)), charcoal), (cap.translate((0, 0, zc)), "#e04a3a")],
+              (ink.translate((0, 0, zc)), charcoal), (cap.translate((0, 0, zc)), "#e04a3a")] +
+             [(m.translate((0, 0, zc)), c) for m, c in E.face_props()],
              os.path.join(ren, "assembly-exploded.png"), "Groundwave Node · full assembly",
              "Every part in place, cover lifted", elev=24, azim=-58, margin=0.12)
     print("assembly renders written")

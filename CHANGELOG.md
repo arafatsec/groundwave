@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.6.0 (2026-11-29)
+
+### Added
+- **E-paper status screen** (1.54″, 200 × 200): Wi-Fi QR code to join the node, peer status and
+  signal, battery, unread count, last message, full-screen SOS alert. Runs in its own FreeRTOS task so
+  a refresh never stalls the radio; safe to run with no panel attached.
+- **Battery monitor** on GPIO35: voltage and percentage in the app's telemetry, `/status` and the screen.
+- **Solar charging redesign**: built-in 66 × 44 mm sticker panel in the front cover plus the external
+  panel, into a CN3791 MPPT charger and a 5 V boost board.
+- Carrier PCB connector **J9** for the display (DRC clean); new front cover with display window,
+  solar recess and a combined LED/buzzer cavity; updated renders.
+
+### Changed
+- Power budget rewritten with honest numbers: the built-in panel is a top-up; continuous operation
+  needs a 5–6 W external panel until the low-power mode lands.
+- Carrier mounting hole H3 moved to (8.5, 36) mm.
+
 ## 2.5.0 (2026-11-28)
 
 ### Added

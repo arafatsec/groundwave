@@ -22,7 +22,7 @@ Regenerate with `python hardware/enclosure/assembly_render.py` (needs `trimesh` 
 
 ## Design
 
-- **Front:** no visible fasteners. A flush red **SOS** button sits in a recessed well. Above it are the inlaid *groundwave* wordmark, a pill-shaped status light bar and a perforated speaker field.
+- **Front:** no visible fasteners. From the bottom: a flush red **SOS** button in a recessed well, the pill-shaped status light bar (LED and buzzer share a closed cavity behind it, with six small sound ports), the framed **1.54″ e-paper** window, the inlaid *groundwave* wordmark and a 0.8 mm recess for a **66 × 44 mm sticker solar panel** whose lead passes straight through the cover.
 - **Back:** keyhole wall mounts (the node hangs on two screws and slides down to lock), screws hidden in counterbores, and the engraved line *Research by Miyan Research Institute, IUBAT*.
 - **Edges:** an 18 mm corner radius and 7 mm soft edges on the back and the face; the split line sits where the two colours meet.
 - **Ports** on the bottom (USB, solar cable gland) and the top (antenna) keep rain off them.
@@ -49,7 +49,9 @@ Settings: 0.2 mm layers (0.12 mm for the cover face), 4 walls, 25–30 % infill.
 | 2 | M3 × 8 mm countersunk screws + nuts (battery holder) |
 | 1 | 16 mm momentary panel-mount button (SOS cap presses on) |
 | 1 | PG7 cable gland · 1 SMA bulkhead-to-u.FL pigtail |
-| 1 | 12 mm piezo (clips into the ring behind the speaker field) · WS2812 LED behind the light bar |
+| 1 | 12 mm piezo + WS2812 LED in the cavity behind the light bar |
+| 1 | 1.54″ e-paper module (48 × 33 mm board) pressed into the frame behind the window; 0.5 mm clear acrylic in front is optional |
+| 1 | 66 × 44 mm ETFE sticker solar panel (sticks into the recess; seal the lead hole with silicone) |
 
 Measure your ESP32 board and battery holder before printing (they vary by a few mm) and adjust the parameters at the top of [`groundwave_enclosure.py`](groundwave_enclosure.py).
 

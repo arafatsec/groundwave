@@ -32,7 +32,7 @@
     emit(o) { setTimeout(() => this.onmessage && this.onmessage({ data: JSON.stringify(o) }), 30); }
     status() {
       this.emit({ t: "status", peer: { online: peerOnline, typing: peerTyping, name: "Rafi's node", ago: peerOnline ? 800 : 95000, rssi: -58, snr: 35 },
-        uptime: 5234, heap: 182000, pending: history.filter((m) => m.st === "queued").length, rt: !!rtTimer, clients: 1, rejected: 3 });
+        uptime: 5234, heap: 182000, pending: history.filter((m) => m.st === "queued").length, rt: !!rtTimer, clients: 1, rejected: 3, batt_v: 3.94, batt_pct: 75 });
     }
     send(raw) {
       const m = JSON.parse(raw);

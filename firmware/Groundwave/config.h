@@ -3,7 +3,7 @@
 // factory defaults and hardware constants.
 #pragma once
 
-#define FW_VERSION "2.5.0"
+#define FW_VERSION "2.6.0"
 #define PRODUCT_NAME "Groundwave"
 
 // ---------------------------------------------------------------- radio
@@ -41,6 +41,24 @@
 #define PIN_SOS_BTN     32   // momentary button to GND; hold 2 s to send SOS
 #define PIN_BOOT_BTN    0    // on-board BOOT; hold 5 s at runtime -> factory reset
 // Reserved for the GPS module (roadmap): UART1 RX = GPIO34 (input-only), TX = GPIO33
+
+// 1.54" e-paper (Waveshare / GoodDisplay 200x200, SSD1681) on carrier connector J9.
+// Safe without a panel: BUSY is pulled down, so the driver never waits on it.
+#ifndef HAS_DISPLAY
+#define HAS_DISPLAY     1
+#endif
+#define PIN_EPD_CLK     18
+#define PIN_EPD_DIN     23   // MOSI
+#define PIN_EPD_CS      26
+#define PIN_EPD_DC      4
+#define PIN_EPD_RST     14
+#define PIN_EPD_BUSY    13
+#define EPD_ROTATION    0
+
+// Battery voltage: 100k/100k divider from the cell to GPIO35 (input-only ADC1).
+#define HAS_BATTERY_SENSE 1
+#define PIN_VBAT_SENSE  35
+#define VBAT_DIVIDER    2.0f
 
 // ---------------------------------------------------------------- limits
 #if TRANSPORT == TRANSPORT_LORA

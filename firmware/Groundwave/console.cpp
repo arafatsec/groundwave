@@ -1,4 +1,5 @@
 #include "console.h"
+#include "battery.h"
 #include "config.h"
 #include "secure.h"
 #include "settings.h"
@@ -19,6 +20,9 @@ void printStatus() {
   Serial.printf("[STATUS] Link AES-256-GCM, key %s, boot #%lu, rejected frames %lu\n",
                 secureUsingDefaultKey() ? "DEFAULT (change it!)" : "custom", (unsigned long)secureBootCounter(),
                 (unsigned long)secureRejectedCount());
+  float vb = batteryVolts();
+  if (vb > 0) Serial.printf("[STATUS] Battery %.2f V (%d%%)\n", vb, batteryPercent());
+  else Serial.println("[STATUS] Battery: not connected (USB power)");
 }
 
 void printHelp() {

@@ -1,4 +1,5 @@
 #include "web.h"
+#include "battery.h"
 #include <ArduinoJson.h>
 #include <AsyncTCP.h>
 #include <DNSServer.h>
@@ -87,6 +88,11 @@ void sendStatus(AsyncWebSocketClient* c) {
   d["rt"] = rangeTestActive();
   d["clients"] = ws.count();
   d["rejected"] = secureRejectedCount();
+  float vb = batteryVolts();
+  if (vb > 0) {
+    d["batt_v"] = serialized(String(vb, 2));
+    d["batt_pct"] = batteryPercent();
+  }
   sendTo(c, d);
 }
 
@@ -351,3 +357,5 @@ void webOnCleared() {
 }
 
 void webScheduleRestart(uint32_t delayMs) { restartAt = millis() + delayMs; }
+
+size_t webClientCount() { return ws.count(); }

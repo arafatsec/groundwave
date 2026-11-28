@@ -44,19 +44,22 @@ BOSS_POS = [(BOSS_IN + 3, BOSS_IN + 3), (OL - BOSS_IN - 3, BOSS_IN + 3),
 ESP32 = dict(x=3, y=26, l=55, w=28.5, cradle_h=10.0)
 BATTERY = dict(x=61.5, y=2, l=78, w=42)
 LORA = dict(x=64, y=55, l=28, w=16)
-CHARGER = dict(x=100, y=49, l=37, w=27)
+CHARGER = dict(x=97, y=49, l=40, w=27)    # CN3791 MPPT solar charger (6 V panel -> 1S Li-ion)
+BOOST = dict(x=62, y=58, l=33, w=18)      # 5 V boost (MT3608 class) -> carrier J7
 
 # front composition (cover top face), centred on the width
 CY = OW / 2
-SOS = dict(x=33.0, hole=16.2, well=30.0, well_depth=1.4)
-WORDMARK = dict(x=66.0, width=46.0, depth=0.6)
-LIGHT = dict(x=86.0, length=26.0, width=3.2)
-GRILLE = dict(x=OL - 33.0, radius=12.0, hole=1.3, pitch=2.7)
+# bottom to top: SOS button, status light bar, e-paper window, wordmark, solar panel
+SOS = dict(x=24.0, hole=16.2, well=30.0, well_depth=1.4)
+LIGHT = dict(x=42.0, length=26.0, width=3.2)
+DISPLAY = dict(x=68.0, win=28.0, bezel=32.0, bezel_depth=0.6, mod_x=33.5, mod_y=48.5)  # 1.54" e-paper module
+WORDMARK = dict(x=89.0, width=40.0, depth=0.6)
+SOLAR = dict(x=116.5, l=44.0, w=66.0, depth=0.8, cable_d=3.0)   # 66 x 44 mm ETFE sticker panel
 
 # ports
 # Groundwave Carrier v1 PCB (hardware/pcb): 60 x 74 mm on 5 mm standoffs, ESP32 DevKitC on sockets
 PCB_X0, PCB_Y0, PCB_STANDOFF = WALL + 0.5, WALL + 3.0, 5.0
-PCB_HOLES = [(56.0, 4.5), (56.0, 69.5), (28.0, 34.0)]       # PCB coordinates (generate_pcb.py H1-H3)
+PCB_HOLES = [(56.0, 4.5), (56.0, 69.5), (8.5, 36.0)]       # PCB coordinates (generate_pcb.py H1-H3)
 USB = dict(y=PCB_Y0 + 37.0, z=FLOOR + PCB_STANDOFF + 1.6 + 8.5 + 3.1, w=12.0, h=7.0)
 GLAND = dict(y=WALL + 66, z=FLOOR + 14, d=12.6)
 SMA = dict(y=WALL + 63, z=FLOOR + 22, d=6.6)
@@ -131,20 +134,12 @@ def fence(x, y, l, w, h=2.0, t=1.2, gap=0.6):
     return frame - gaps
 
 
-def grille_holes(z0, h):
-    holes = []
-    p, R = GRILLE["pitch"], GRILLE["radius"]
-    n = int(R / p) + 1
-    for i in range(-n, n + 1):
-        for j in range(-n, n + 1):
-            dx = i * p * 0.866
-            dy = j * p + (p / 2 if i % 2 else 0)
-            if dx * dx + dy * dy <= (R - GRILLE["hole"]) ** 2:
-                holes.append(Manifold.cylinder(h, GRILLE["hole"] / 2, GRILLE["hole"] / 2, 16).translate((GRILLE["x"] + dx, CY + dy, z0)))
-    return union(holes)
+def rrect(xc, yc, z, lx, wy, h, r=1.5):
+    """Rounded rectangle prism centred at (xc, yc): lx along x, wy along y."""
+    return Manifold.batch_hull([cyl(xc + sx * (lx / 2 - r), yc + sy * (wy / 2 - r), z, h, 2 * r)
+                                for sx in (-1, 1) for sy in (-1, 1)])
 
 
-# ---------------------------------------------------------------- parts
 def make_body():
     shell = soft_box(0, 0, 0, OL, OW, BODY_H, R_PLAN, R_EDGE, 0) - \
         soft_box(WALL, WALL, FLOOR, IN_L, IN_W, BODY_H + 1, R_PLAN - WALL, max(R_EDGE - WALL, 1), 0)
@@ -154,7 +149,7 @@ def make_body():
     # PCB standoffs with M3 heat-set inserts (the LoRa module plugs into the PCB)
     cradle = union([cyl(PCB_X0 + hx, PCB_Y0 + hy, 0, FLOOR + PCB_STANDOFF, 7.5) for hx, hy in PCB_HOLES])
     standoff_holes = union([cyl(PCB_X0 + hx, PCB_Y0 + hy, FLOOR + PCB_STANDOFF - 5.0, 5.1, 4.2) for hx, hy in PCB_HOLES])
-    fences = fence(**{k: CHARGER[k] for k in "xylw"})
+    fences = fence(**{k: CHARGER[k] for k in "xylw"}) + fence(**{k: BOOST[k] for k in "xylw"})
     bx, by, bl, bw = (BATTERY[k] for k in ("x", "y", "l", "w"))
     bat_ridge = cube(WALL + bx - 1.2, WALL + by + bw, FLOOR, bl + 2.4, 1.2, 2.0)
     bat_holes = union([cyl(WALL + bx + bl / 2 + dx, WALL + by + bw / 2, -0.1, FLOOR + 0.2, 3.4) +
@@ -193,16 +188,30 @@ def make_cover():
     inserts = union([cyl(x, y, -0.1, INSERT_DEPTH + 0.1, INSERT_D) for x, y in BOSS_POS])
 
     top = COVER_H
+    under = top - TOP   # underside of the face skin
     sos_well = cyl(SOS["x"], CY, top - SOS["well_depth"], SOS["well_depth"] + 0.1, SOS["well"])
     sos_hole = cyl(SOS["x"], CY, -0.1, top + 0.2, SOS["hole"])
+
+    # status light bar; the WS2812 and the piezo share one closed cavity behind it
     light = pill_y(LIGHT["x"], CY, -0.1, top + 0.2, LIGHT["length"], LIGHT["width"])
-    light_pipe = pill_y(LIGHT["x"], CY, top - TOP - 5, 5, LIGHT["length"] + 3.2, LIGHT["width"] + 3.2) - \
-        pill_y(LIGHT["x"], CY, top - TOP - 5.1, 5.2, LIGHT["length"], LIGHT["width"])
-    buzzer_ring = cyl(GRILLE["x"], CY, top - TOP - 3, 3, 15.0) - cyl(GRILLE["x"], CY, top - TOP - 3.1, 3.2, 12.4)
+    cavity = rrect(LIGHT["x"], CY, under - 6, 12.0, 44.0, 6, 2.5) - rrect(LIGHT["x"], CY, under - 6.1, 9.6, 41.6, 6.2, 1.5)
+    sound = union([cyl(LIGHT["x"] + dx, CY + sy * 17.5, -0.1, top + 0.2, 1.2) for dx in (-2.5, 0, 2.5) for sy in (-1, 1)])
+
+    # e-paper: framed window in a shallow bezel, module held by a frame behind the skin
+    d = DISPLAY
+    window = rrect(d["x"], CY, -0.1, d["win"], d["win"], top + 0.2, 1.2)
+    bezel = rrect(d["x"], CY, top - d["bezel_depth"], d["bezel"], d["bezel"], d["bezel_depth"] + 0.1, 2.5)
+    fx, fy = d["mod_x"] + 0.6, d["mod_y"] + 0.6
+    frame = rrect(d["x"], CY, under - 3.0, fx + 2.4, fy + 2.4, 3.0, 1.5) - rrect(d["x"], CY, under - 3.1, fx, fy, 3.2, 0.5)
+    frame -= cube(d["x"] - fx / 2 - 2, CY - 8, under - 3.1, 4, 16, 3.2)   # gap in the lower wall for the cable
+
+    # solar sticker recess, with the panel lead going straight through
+    solar = rrect(SOLAR["x"], CY, top - SOLAR["depth"], SOLAR["l"], SOLAR["w"], SOLAR["depth"] + 0.1, 3.0)
+    solar_lead = cyl(SOLAR["x"] - SOLAR["l"] / 2 + 4, CY + SOLAR["w"] / 2 - 5, -0.1, top + 0.2, SOLAR["cable_d"])
     wordmark = wordmark_solid(WORDMARK["depth"] + 0.1, top - WORDMARK["depth"])
 
-    cover = shell + pillars + light_pipe + buzzer_ring
-    return cover - inserts - sos_well - sos_hole - light - grille_holes(top - TOP - 0.1, TOP + 0.2) - wordmark
+    cover = shell + pillars + cavity + frame
+    return cover - inserts - sos_well - sos_hole - light - sound - window - bezel - solar - solar_lead - wordmark
 
 
 def wordmark_solid(depth, z0):
@@ -334,6 +343,39 @@ def render(parts, path, title, subtitle, elev=18, azim=-58, rotate=None, W=1600,
     plt.close(fig)
 
 
+def face_props():
+    """Non-printed parts seen on the face: the sticker solar panel and the e-paper screen (cover coordinates)."""
+    top, under, d = COVER_H, COVER_H - TOP, DISPLAY
+    z = top - SOLAR["depth"]
+    panel = rrect(SOLAR["x"], CY, z, SOLAR["l"] - 0.4, SOLAR["w"] - 0.4, SOLAR["depth"] - 0.05, 2.8)
+    lines = []
+    for i in range(1, 6):   # six series cells across the width
+        y = CY - SOLAR["w"] / 2 + i * SOLAR["w"] / 6
+        lines.append(cube(SOLAR["x"] - SOLAR["l"] / 2 + 2, y - 0.2, top - 0.06, SOLAR["l"] - 4, 0.4, 0.07))
+    for k in (-1, 1):       # fingers / busbars
+        lines.append(cube(SOLAR["x"] + k * SOLAR["l"] / 4 - 0.25, CY - SOLAR["w"] / 2 + 2, top - 0.06, 0.5, SOLAR["w"] - 4, 0.07))
+
+    screen = rrect(d["x"], CY, under - 1.0, 27.6, 27.6, 1.0, 0.6)
+    ink = [cube(d["x"] + 13.8 - 4.2, CY - 13.8, under, 4.2, 27.6, 0.05)]           # header bar
+    n, m = 21, 0.6                                                                   # pseudo QR, 21 x 21
+    rng = np.random.RandomState(7)
+    bits = rng.rand(n, n) > 0.52
+    for fx, fy in ((0, 0), (0, n - 7), (n - 7, 0)):
+        bits[fx:fx + 7, fy:fy + 7] = False
+        for r in range(7):
+            for c in range(7):
+                ring = max(abs(r - 3), abs(c - 3))
+                bits[fx + r, fy + c] = ring != 2
+    qx0, qy0 = d["x"] - 12.5, CY + 12.5   # bottom-left of the QR (x up, +y = left when viewed)
+    for r in range(n):
+        for c in range(n):
+            if bits[r, c]:
+                ink.append(cube(qx0 + (n - 1 - r) * m, qy0 - (c + 1) * m, under, m, m, 0.05))
+    for i, wdt in enumerate((9.0, 7.0, 8.0, 5.5)):                                   # text lines
+        ink.append(cube(d["x"] + 5.5 - i * 4.2, CY - 13.0, under, 1.4, wdt, 0.05))
+    return [(panel, "#1c2b45"), (union(lines), "#8e9ab0"), (screen, "#dcdbd2"), (union(ink), "#1b1c1f")]
+
+
 def main():
     stl_dir, ren_dir = os.path.join(HERE, "stl"), os.path.join(HERE, "renders")
     os.makedirs(stl_dir, exist_ok=True)
@@ -357,6 +399,7 @@ def main():
     assembled = [(body, charcoal), (gasket, "#2a2c30", ), (cover.translate((0, 0, zc)), chalk),
                  (word_ink.translate((0, 0, zc)), ink), (glow.translate((0, 0, zc)), amber), (cap_placed.translate((0, 0, zc)), red)]
     assembled[1] = (gasket.translate((0, 0, BODY_H)), "#2a2c30")
+    assembled += [(m.translate((0, 0, zc)), c) for m, c in face_props()]
     upright = (0, -90, 0)   # x becomes vertical, cover faces the camera
 
     size = f"Groundwave Node v1  ·  {OL:.0f} × {OW:.0f} × {BODY_H + GASKET_T + COVER_H:.0f} mm  ·  3D-printable"
@@ -366,10 +409,11 @@ def main():
     exploded = [(body, charcoal), (gasket.translate((0, 0, BODY_H + 16)), "#2a2c30"),
                 (cover.translate((0, 0, BODY_H + 38)), chalk), (word_ink.translate((0, 0, BODY_H + 38)), ink),
                 (glow.translate((0, 0, BODY_H + 38)), amber), (cap.translate((SOS["x"], CY, BODY_H + 38 + COVER_H + 10)), red)]
-    render(exploded, os.path.join(ren_dir, "exploded.png"), "Exploded view", "Body · TPU gasket · front cover · SOS cap",
+    exploded += [(m.translate((0, 0, BODY_H + 38)), c) for m, c in face_props()]
+    render(exploded, os.path.join(ren_dir, "exploded.png"), "Exploded view", "Body · TPU gasket · front cover with e-paper and solar panel · SOS cap",
            elev=26, azim=-58, margin=0.1)
     render([(body, charcoal)], os.path.join(ren_dir, "inside.png"), "Inside layout",
-           "Carrier PCB standoffs · battery bay · charger locator", elev=60, azim=-90, margin=0.12)
+           "Carrier PCB standoffs · battery bay · MPPT charger and boost locators", elev=60, azim=-90, margin=0.12)
     print("renders written to", ren_dir)
 
 

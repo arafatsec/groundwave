@@ -89,7 +89,7 @@ Endpoint: `ws://192.168.4.1/ws`. Every frame is one JSON object with a `t` (type
 | `init` | `fw transport freq maxText node{name addr peer net ssid} sec{cipher defaultKey defaultPass wifi}` | Right after connecting |
 | `history` | `first done msgs[]` | After `init`, in chunks of 10 |
 | `msg` | `m` (message), optional `ref` | A message was created or changed state |
-| `status` | `peer{online typing name ago rssi snr} uptime heap pending rt clients rejected` | Every 2 s and on peer change |
+| `status` | `peer{online typing name ago rssi snr} uptime heap pending rt clients rejected batt_v? batt_pct?` (battery fields only when a cell is connected) | Every 2 s and on peer change |
 | `cleared` | – | History was cleared |
 | `rt` | `ev` (`sent`/`result`/`timeout`) `seq rssi snr rtt up_rssi up_snr` | Link-test events; `up_*` = how the peer heard our ping |
 | `settings` | `name addr peer net ch ssid hasPass sound customKey transport` | Reply to `get_settings` |

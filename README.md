@@ -8,7 +8,7 @@ Each phone connects to its own ESP32's Wi-Fi hotspot and opens a chat page. The 
  Phone A ──Wi-Fi──▶ ESP32 node 1  ◀── ESP-NOW / LoRa radio ──▶  ESP32 node 2 ◀──Wi-Fi── Phone B
 ```
 
-![Firmware build](https://img.shields.io/badge/firmware-v2.5.0-ffad1f) ![Platform](https://img.shields.io/badge/platform-ESP32-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey) [![Build](https://github.com/arafatsec/groundwave/actions/workflows/firmware.yml/badge.svg)](https://github.com/arafatsec/groundwave/actions/workflows/firmware.yml)
+![Firmware build](https://img.shields.io/badge/firmware-v2.6.0-ffad1f) ![Platform](https://img.shields.io/badge/platform-ESP32-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey) [![Build](https://github.com/arafatsec/groundwave/actions/workflows/firmware.yml/badge.svg)](https://github.com/arafatsec/groundwave/actions/workflows/firmware.yml)
 
 > 🙏 **Thanks to [SciCraft](https://github.com/SciCraft9)**, whose open-source [Offline_Messenger](https://github.com/SciCraft9/Offline_Messenger) was the starting point for this project. Groundwave's firmware and hardware have since been redesigned from scratch. See [CREDITS.md](CREDITS.md).
 
@@ -26,6 +26,8 @@ Each phone connects to its own ESP32's Wi-Fi hotspot and opens a chat page. The 
 - **Live presence.** Online/offline status, signal strength bars, and the other node's display name.
 - **Settings in the browser.** Display name, addresses, network ID, radio channel, Wi-Fi name and password, and buzzer. Stored on the board, so **one firmware works for both nodes**.
 - **SOS button.** Hold the node's button (or tap SOS in the app) to send an emergency alert that sounds an alarm on the other node.
+- **E-paper status screen.** A 1.54″ screen on the node shows a Wi-Fi QR code to join, link status, battery, the last message and SOS alerts, and keeps its image with no power.
+- **Solar powered.** A sticker panel built into the front cover tops up the battery; an external panel and MPPT charger run the node off-grid.
 - **Two-way link test.** Every reply reports how the other node heard you, so you see signal in both directions, plus round-trip time, packet loss and a live graph.
 - **Ground-station UI.** Telemetry strip, uplink/downlink log, signal scope. Large, readable type; works offline and opens automatically when you join the Wi-Fi.
 - **USB serial console.** Chat and run commands from a PC with no phone needed.

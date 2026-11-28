@@ -13,3 +13,4 @@ void webOnRange(RangeEvent ev, uint32_t seq, int rssi, int snr, uint32_t rttMs, 
 void webOnCleared();
 
 void webScheduleRestart(uint32_t delayMs);
+size_t webClientCount();   // phones with the chat open

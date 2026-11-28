@@ -54,11 +54,12 @@ J2_PINS = ["GND", "IO23", "IO22", "TX0", "RX0", "IO21", "GND", "IO19", "IO18", "
 PARTS = {
     "J1": ("ESP32 DevKitC left", "Connector_Generic:Conn_01x19",
            "Connector_PinSocket_2.54mm:PinSocket_1x19_P2.54mm_Vertical",
-           {1: "+3V3", 5: "GPS_RX", 6: "VBAT_SENSE", 7: "SOS", 8: "GPS_TX", 9: "BUZ_IO", 11: "LED_IO", 14: "GND", 19: "VIN"},
+           {1: "+3V3", 5: "GPS_RX", 6: "VBAT_SENSE", 7: "SOS", 8: "GPS_TX", 9: "BUZ_IO", 10: "EPD_CS", 11: "LED_IO", 12: "EPD_RST",
+            14: "GND", 15: "EPD_BUSY", 19: "VIN"},
            ((devkit_x(1), DEVKIT_ROW_L), "-x")),
     "J2": ("ESP32 DevKitC right", "Connector_Generic:Conn_01x19",
            "Connector_PinSocket_2.54mm:PinSocket_1x19_P2.54mm_Vertical",
-           {1: "GND", 7: "GND", 11: "LORA_TX", 12: "LORA_RX"},
+           {1: "GND", 2: "EPD_DIN", 7: "GND", 9: "EPD_CLK", 11: "LORA_TX", 12: "LORA_RX", 13: "EPD_DC"},
            ((devkit_x(1), DEVKIT_ROW_R), "-x")),
     "U2": ("RYLR998 LoRa", "Connector_Generic:Conn_01x05",
            "Connector_PinSocket_2.54mm:PinSocket_1x05_P2.54mm_Vertical",
@@ -76,7 +77,7 @@ PARTS = {
     "R3": ("100k", "Device:R", "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
            {1: "VBAT", 2: "VBAT_SENSE"}, ((25.0, 45.0), "+x")),
     "R4": ("100k", "Device:R", "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
-           {1: "VBAT_SENSE", 2: "GND"}, ((devkit_x(6), 45.0), "-y")),
+           {1: "VBAT_SENSE", 2: "GND"}, ((devkit_x(6), 45.0), "+x")),
     "J3": ("LED (WS2812)", "Connector_Generic:Conn_01x03", "Connector_JST:JST_PH_B3B-PH-K_1x03_P2.00mm_Vertical",
            {1: "+3V3", 2: "LED_DIN", 3: "GND"}, ((16.0, 66.0), "+x")),
     "J4": ("Buzzer", "Connector_Generic:Conn_01x02", "Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical",
@@ -91,7 +92,10 @@ PARTS = {
            {1: "VBAT", 2: "GND"}, ((23.05, 14.0), "+x")),
     "H1": ("M3", "Mechanical:MountingHole", "MountingHole:MountingHole_3.2mm_M3", {}, ((56.0, 4.5), None)),
     "H2": ("M3", "Mechanical:MountingHole", "MountingHole:MountingHole_3.2mm_M3", {}, ((56.0, 69.5), None)),
-    "H3": ("M3", "Mechanical:MountingHole", "MountingHole:MountingHole_3.2mm_M3", {}, ((28.0, 34.0), None)),
+    "H3": ("M3", "Mechanical:MountingHole", "MountingHole:MountingHole_3.2mm_M3", {}, ((8.5, 36.0), None)),
+    "J9": ("E-paper 1.54in (SPI)", "Connector_Generic:Conn_01x08", "Connector_JST:JST_PH_B8B-PH-K_1x08_P2.00mm_Vertical",
+           {1: "+3V3", 2: "GND", 3: "EPD_DIN", 4: "EPD_CLK", 5: "EPD_CS", 6: "EPD_DC", 7: "EPD_RST", 8: "EPD_BUSY"},
+           ((56.5, 28.0), "+y")),
 }
 
 # Manhattan routes: vertical runs on F.Cu, horizontal runs on B.Cu, vias at bends.
@@ -118,8 +122,16 @@ ROUTES = [
     ("+3V3",       W_PWR, [(40.0, 12.0), (40.0, 10.0)]),
     ("+5V_IN",     0.3,   [(15.43, 14.0), (15.43, 30.0)]),
     ("VIN",        0.3,   [(15.43, 40.16), (15.43, 47.0), (X(19), 47.0), (X(19), DEVKIT_ROW_L)]),
+    # e-paper display (J9 along the right edge, pins at y = 28..42)
+    ("+3V3",       W_PWR, [(54.0, 28.0), (56.5, 28.0)]),
+    ("EPD_DIN",    W_SIG, [(X(2), DEVKIT_ROW_R), (X(2), 32.0), (56.5, 32.0)]),
+    ("EPD_CLK",    W_SIG, [(X(9), DEVKIT_ROW_R), (X(9), 34.0), (56.5, 34.0)]),
+    ("EPD_CS",     W_SIG, [(X(10), DEVKIT_ROW_L), (X(10), 36.0), (56.5, 36.0)]),
+    ("EPD_DC",     W_SIG, [(X(13), DEVKIT_ROW_R), (X(13), 38.0), (56.5, 38.0)]),
+    ("EPD_RST",    W_SIG, [(X(12), DEVKIT_ROW_L), (X(12), 40.0), (56.5, 40.0)]),
+    ("EPD_BUSY",   W_SIG, [(X(15), DEVKIT_ROW_L), (X(15), 42.0), (56.5, 42.0)]),
 ]
-BRANCH_VIAS = [("+3V3", (36.0, 58.0)), ("+3V3", (40.0, 12.0))]
+BRANCH_VIAS = [("+3V3", (36.0, 58.0)), ("+3V3", (40.0, 12.0)), ("+3V3", (54.0, 28.0))]
 
 
 # ---------------------------------------------------------------- PCB
@@ -292,11 +304,11 @@ def build_schematic(path):
     lines.append("  )")
 
     # grid placement: columns of parts, generous spacing (mm, 1.27 mm grid)
-    order = ["J1", "J2", "U2", "C1", "C2", "D1", "R1", "R2", "R3", "R4", "J3", "J4", "J5", "J6", "J7", "J8", "H1", "H2", "H3"]
+    order = ["J1", "J2", "U2", "C1", "C2", "D1", "R1", "R2", "R3", "R4", "J3", "J4", "J5", "J6", "J7", "J8", "J9", "H1", "H2", "H3"]
     slots = {"J1": (50.8, 60.96), "J2": (127.0, 60.96), "U2": (203.2, 45.72), "C1": (203.2, 88.9), "C2": (228.6, 88.9),
              "D1": (203.2, 121.92), "R1": (254.0, 45.72), "R2": (254.0, 71.12), "R3": (254.0, 96.52), "R4": (254.0, 121.92),
              "J3": (330.2, 40.64), "J4": (330.2, 66.04), "J5": (330.2, 86.36), "J6": (330.2, 109.22), "J7": (330.2, 137.16),
-             "J8": (330.2, 160.02), "H1": (50.8, 200.66), "H2": (76.2, 200.66), "H3": (101.6, 200.66)}
+             "J8": (330.2, 160.02), "J9": (127.0, 160.02), "H1": (50.8, 200.66), "H2": (76.2, 200.66), "H3": (101.6, 200.66)}
     for ref in order:
         value, lid, fpid, pinnets, _ = PARTS[ref]
         x, y = slots[ref]

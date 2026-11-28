@@ -15,3 +15,4 @@ J6,GPS,JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical,1
 J7,5V in (charger),JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical,1
 J8,Battery sense,JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical,1
 H1 H2 H3,M3,MountingHole_3.2mm_M3,3
+J9,E-paper 1.54in (SPI),JST_PH_B8B-PH-K_1x08_P2.00mm_Vertical,1
