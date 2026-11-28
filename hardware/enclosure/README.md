@@ -10,6 +10,16 @@ A calm, consumer-grade case for the [Groundwave Node v1](../README.md): soft con
 |---|---|
 | ![Back](renders/back.png) | ![Exploded](renders/exploded.png) |
 
+## Full assembly
+
+The carrier PCB (real KiCad 3D model), ESP32 DevKitC, RYLR998 LoRa module, 2 × 18650 cells and the solar charger, all in place:
+
+| Inside | Exploded |
+|---|---|
+| ![Inside](renders/assembly-open.png) | ![Assembly](renders/assembly-exploded.png) |
+
+Regenerate with `python hardware/enclosure/assembly_render.py` (needs `trimesh` and the KiCad export `hardware/pcb/out/groundwave-carrier.glb`).
+
 ## Design
 
 - **Front:** no visible fasteners. A flush red **SOS** button sits in a recessed well. Above it are the inlaid *groundwave* wordmark, a pill-shaped status light bar and a perforated speaker field.

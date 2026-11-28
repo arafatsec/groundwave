@@ -224,6 +224,8 @@ def make_sos_cap():
 
 # ---------------------------------------------------------------- output
 def mesh_arrays(m):
+    if isinstance(m, tuple):   # raw (verts, tris), e.g. a KiCad 3D export
+        return m
     mesh = m.to_mesh()
     return np.asarray(mesh.vert_properties, dtype=np.float32)[:, :3], np.asarray(mesh.tri_verts, dtype=np.uint32)
 
