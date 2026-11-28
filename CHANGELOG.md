@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.2.0 (2026-11-28)
+
+### Added
+- **Typing indicator:** the other phone shows "TRANSMITTING…" in the header and an
+  "INCOMING SIGNAL" panel with live bars while you type. It is a fire-and-forget Typing packet,
+  refreshed every 1.5 s, that clears itself after 4 s or when the message lands (LoRa: 10 s / 14 s).
+- **Seen receipts:** when the other phone has the chat open, your messages change from ✓✓ ACK to
+  👁 SEEN. The Seen id also rides in every presence beacon, so a lost packet repairs itself.
+- USB console: `/typing`, `/seen`, and peer typing notices.
+
 ## 2.1.0 (2026-11-28)
 
 ### Fixed

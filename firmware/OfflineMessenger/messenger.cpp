@@ -19,6 +19,13 @@ uint32_t nextId = 1;
 
 PeerInfo peer;
 bool peerWasOnline = false;
+bool peerTypingShown = false;
+
+// typing / seen state we send to the peer
+bool typingActive = false;
+uint32_t typingSentAt = 0;
+bool seenValid = false;
+uint16_t lastSeenWire = 0;
 uint32_t lastHelloAt = 0;
 om::DedupeWindow<16> dedupe;
 
@@ -81,6 +88,44 @@ void wakeQueued() {
   }
 }
 
+void sendHello() {
+  String payload = settings.nodeName;
+  if (seenValid) {
+    char tail[7];
+    snprintf(tail, sizeof(tail), "\x1F%04X", lastSeenWire);
+    payload += tail;
+  }
+  send(om::PacketType::Hello, om::kBroadcast, 0, payload);
+}
+
+// The peer displayed our message with this wire id: it and every earlier
+// delivered/in-flight message are now "seen".
+void applySeen(uint16_t wire) {
+  int found = -1;
+  for (size_t i = 0; i < histCount; i++) {
+    const ChatMessage& m = history[phys(i)];
+    if (m.outgoing && m.wireId == wire) found = (int)i;
+  }
+  if (found < 0) return;
+  for (int i = 0; i <= found; i++) {
+    size_t idx = phys(i);
+    ChatMessage& m = history[idx];
+    if (!m.outgoing || m.state == MsgState::Seen) continue;
+    bool sent = m.state == MsgState::Delivered || m.state == MsgState::Sending;
+    if (!sent && i != found) continue;  // never-sent or failed earlier messages stay as they are
+    if ((int)idx == inflight) inflight = -1;
+    m.state = MsgState::Seen;
+    emit(m);
+  }
+}
+
+int hexDigit(uint8_t c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  return -1;
+}
+
 void onPacket(const om::Packet& p, int rssi, int snr) {
   if (p.netId != settings.networkId) return;
   if (p.from == settings.nodeAddr || p.from != settings.peerAddr) return;
@@ -94,13 +139,33 @@ void onPacket(const om::Packet& p, int rssi, int snr) {
   switch (p.type) {
     case om::PacketType::Hello: {
       String name;
-      for (size_t i = 0; i < p.len && i < MAX_NAME_LEN; i++) name += (char)p.payload[i];
+      size_t i = 0;
+      for (; i < p.len && p.payload[i] != 0x1F && name.length() < MAX_NAME_LEN; i++) name += (char)p.payload[i];
+      while (i < p.len && p.payload[i] != 0x1F) i++;
       if (name != peer.name) {
         peer.name = name;
         emitPeer();
       }
+      if (i + 5 <= p.len) {  // "\x1F" + 4 hex digits
+        int id = 0;
+        bool ok = true;
+        for (size_t k = i + 1; k < i + 5; k++) {
+          int v = hexDigit(p.payload[k]);
+          if (v < 0) ok = false;
+          id = (id << 4) | (v & 0xF);
+        }
+        if (ok) applySeen((uint16_t)id);
+      }
       break;
     }
+
+    case om::PacketType::Typing:
+      peer.typingUntil = p.id ? (millis() + TYPING_TIMEOUT_MS) | 1 : 0;
+      break;
+
+    case om::PacketType::Seen:
+      applySeen(p.id);
+      break;
 
     case om::PacketType::Ack:
       if (inflight >= 0 && history[inflight].wireId == p.id) {
@@ -113,6 +178,7 @@ void onPacket(const om::Packet& p, int rssi, int snr) {
       break;
 
     case om::PacketType::Data: {
+      peer.typingUntil = 0;  // a message arrived: they stopped typing
       send(om::PacketType::Ack, p.from, p.id);  // ACK duplicates too: our last ACK may have been lost
       if (dedupe.seen(p.from, p.id, millis())) break;
       ChatMessage& m = addMessage();
@@ -206,6 +272,8 @@ void serviceRangeTest() {
 
 bool PeerInfo::online() const { return everHeard && millis() - lastHeard < PEER_TIMEOUT_MS; }
 
+bool PeerInfo::typing() const { return typingUntil && (int32_t)(millis() - typingUntil) < 0; }
+
 int32_t PeerInfo::agoMs() const { return everHeard ? (int32_t)(millis() - lastHeard) : -1; }
 
 String PeerInfo::displayName() const { return name.length() ? name : "Node " + String(settings.peerAddr); }
@@ -225,13 +293,19 @@ void messengerLoop() {
   uint32_t now = millis();
   if (now - lastHelloAt >= HELLO_INTERVAL_MS) {
     lastHelloAt = now;
-    send(om::PacketType::Hello, om::kBroadcast, 0, settings.nodeName);
+    sendHello();
   }
 
   bool online = peer.online();
   if (online != peerWasOnline) {
     peerWasOnline = online;
     if (online) wakeQueued();  // store-and-forward: deliver what piled up
+    emitPeer();
+  }
+
+  bool typing = peer.typing();
+  if (typing != peerTypingShown) {
+    peerTypingShown = typing;
     emitPeer();
   }
 
@@ -252,6 +326,7 @@ uint32_t messengerSend(const String& text, String& error) {
     error = "Too many undelivered messages";
     return 0;
   }
+  typingActive = false;  // the receiver clears the indicator when the message lands
   ChatMessage& m = addMessage();
   m.id = nextId++;
   m.wireId = (uint16_t)m.id;
@@ -277,10 +352,36 @@ bool messengerRetry(uint32_t id) {
   return false;
 }
 
+void messengerSetTyping(bool typing) {
+  uint32_t now = millis();
+  if (typing) {
+    if (typingActive && now - typingSentAt < TYPING_TX_MIN_MS) return;
+    typingActive = true;
+    typingSentAt = now;
+    send(om::PacketType::Typing, settings.peerAddr, 1);
+  } else if (typingActive) {
+    typingActive = false;
+    send(om::PacketType::Typing, settings.peerAddr, 0);
+  }
+}
+
+void messengerMarkSeen() {
+  for (int i = (int)histCount - 1; i >= 0; i--) {
+    const ChatMessage& m = history[phys(i)];
+    if (m.outgoing) continue;
+    if (seenValid && m.wireId == lastSeenWire) return;  // already reported
+    seenValid = true;
+    lastSeenWire = m.wireId;
+    send(om::PacketType::Seen, settings.peerAddr, lastSeenWire);
+    return;
+  }
+}
+
 void messengerClearHistory() {
   histHead = 0;
   histCount = 0;
   inflight = -1;
+  seenValid = false;
   if (events.onCleared) events.onCleared();
 }
 

@@ -10,6 +10,7 @@ enum class MsgState : uint8_t {
   Delivered,  // peer confirmed
   Failed,     // gave up (expired); can be retried
   Received,   // incoming
+  Seen,       // peer has displayed it (implies delivered)
 };
 
 struct ChatMessage {
@@ -34,7 +35,9 @@ struct PeerInfo {
   int      rssi = 0;
   int      snr = 0;
   String   name;
+  uint32_t typingUntil = 0;  // millis(); 0 = not typing
   bool online() const;
+  bool typing() const;
   int32_t  agoMs() const;   // -1 if never heard
   String   displayName() const;  // name from HELLO, or "Node <addr>" until heard
 };
@@ -54,6 +57,8 @@ void messengerLoop();
 // Returns the new message id, or 0 with `error` set.
 uint32_t messengerSend(const String& text, String& error);
 bool     messengerRetry(uint32_t id);
+void     messengerSetTyping(bool typing);   // local user is (not) typing
+void     messengerMarkSeen();               // a phone is showing the chat: tell the peer
 void     messengerClearHistory();
 
 size_t             messengerHistoryCount();

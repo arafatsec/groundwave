@@ -3,7 +3,7 @@
 // factory defaults and hardware constants.
 #pragma once
 
-#define FW_VERSION "2.1.0"
+#define FW_VERSION "2.2.0"
 
 // ---------------------------------------------------------------- radio
 #define TRANSPORT_ESPNOW 1   // ESP32 built-in radio, no extra hardware
@@ -49,12 +49,16 @@
 #define HELLO_INTERVAL_MS  2000
 #define PEER_TIMEOUT_MS    6500
 #define QUEUED_RETRY_MS    15000
+#define TYPING_TX_MIN_MS   1500    // min gap between "typing" packets
+#define TYPING_TIMEOUT_MS  4000    // indicator clears if not refreshed
 #else
 #define ACK_TIMEOUT_MS     3000
 #define MAX_ATTEMPTS       3
 #define HELLO_INTERVAL_MS  30000
 #define PEER_TIMEOUT_MS    75000
 #define QUEUED_RETRY_MS    60000
+#define TYPING_TX_MIN_MS   10000   // LoRa airtime is precious
+#define TYPING_TIMEOUT_MS  14000
 #endif
 #define MESSAGE_EXPIRY_MS  (30UL * 60UL * 1000UL)  // give up on undelivered after 30 min
 #define RT_TIMEOUT_MS      3000

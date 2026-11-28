@@ -12,6 +12,7 @@
     { id: nextId++, out: true, st: "queued", text: "I'm here, where are you?", ts: now - 30e3 },
   ];
   let peerOnline = true;
+  let peerTyping = false;
   let rtTimer = null;
 
   class FakeWS {
@@ -20,7 +21,7 @@
       setTimeout(() => {
         this.readyState = 1;
         this.onopen && this.onopen();
-        this.emit({ t: "init", fw: "2.1.0", transport: "ESP-NOW", freq: 2412000000, maxText: 200,
+        this.emit({ t: "init", fw: "2.2.0", transport: "ESP-NOW", freq: 2412000000, maxText: 200,
           node: { name: settings.name, addr: 1, peer: 2, net: 18, ssid: settings.ssid } });
         this.emit({ t: "history", first: true, done: true, msgs: history });
         this.status();
@@ -29,7 +30,7 @@
     }
     emit(o) { setTimeout(() => this.onmessage && this.onmessage({ data: JSON.stringify(o) }), 30); }
     status() {
-      this.emit({ t: "status", peer: { online: peerOnline, name: "Rafi's node", ago: peerOnline ? 800 : 95000, rssi: -58, snr: 35 },
+      this.emit({ t: "status", peer: { online: peerOnline, typing: peerTyping, name: "Rafi's node", ago: peerOnline ? 800 : 95000, rssi: -58, snr: 35 },
         uptime: 5234, heap: 182000, pending: history.filter((m) => m.st === "queued").length, rt: !!rtTimer, clients: 1 });
     }
     send(raw) {
@@ -43,7 +44,14 @@
           msg.st = m.text.toLowerCase().includes("fail") ? "failed" : "delivered";
           this.emit({ t: "msg", m: msg });
           if (msg.st === "delivered") {
-            setTimeout(() => this.emit({ t: "msg", m: { id: nextId++, out: false, st: "received", text: "Got it: " + m.text, ts: Date.now(), rssi: -57, snr: 34 } }), 1200);
+            // the other side reads it, types for a bit, then answers
+            setTimeout(() => { msg.st = "seen"; this.emit({ t: "msg", m: msg }); }, 700);
+            setTimeout(() => { peerTyping = true; this.status(); }, 1000);
+            setTimeout(() => {
+              peerTyping = false;
+              this.status();
+              this.emit({ t: "msg", m: { id: nextId++, out: false, st: "received", text: "Got it: " + m.text, ts: Date.now(), rssi: -57, snr: 34 } });
+            }, 3800);
           }
         }, 500);
       } else if (m.t === "retry") {

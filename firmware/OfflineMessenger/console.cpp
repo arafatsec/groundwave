@@ -22,6 +22,8 @@ void printHelp() {
       "Commands:\n"
       "  <text>        send a message\n"
       "  /status       show node and peer status\n"
+      "  /typing       tell the other node you are typing\n"
+      "  /seen         mark received messages as seen\n"
       "  /name <name>  set this node's display name (restarts)\n"
       "  /reboot       restart\n"
       "  /factory      erase settings and restart");
@@ -37,6 +39,8 @@ void handle(String s) {
   }
   if (s == "/help") printHelp();
   else if (s == "/status") printStatus();
+  else if (s == "/typing") messengerSetTyping(true);
+  else if (s == "/seen") messengerMarkSeen();
   else if (s == "/reboot") webScheduleRestart(200);
   else if (s == "/factory") {
     settingsFactoryReset();
@@ -74,14 +78,19 @@ void consoleOnMessage(const ChatMessage& m) {
     Serial.printf("[RX] %s: %s  (%d dBm)\n", messengerPeer().displayName().c_str(), m.text.c_str(), m.rssi);
     return;
   }
-  static const char* names[] = {"queued", "sending", "delivered", "FAILED", "?"};
+  static const char* names[] = {"queued", "sending", "delivered", "FAILED", "?", "seen"};
   if (m.state == MsgState::Sending) return;  // too chatty
   Serial.printf("[TX] #%lu %s\n", (unsigned long)m.id, names[(int)m.state]);
 }
 
 void consoleOnPeer() {
   static int lastOnline = -1;  // only report changes, not name updates
+  static int lastTyping = 0;
   const PeerInfo& p = messengerPeer();
+  if ((int)p.typing() != lastTyping) {
+    lastTyping = p.typing();
+    Serial.printf("[PEER] %s %s\n", p.displayName().c_str(), lastTyping ? "is typing..." : "stopped typing");
+  }
   if ((int)p.online() == lastOnline) return;
   lastOnline = p.online();
   Serial.printf("[PEER] %s is %s\n", p.displayName().c_str(), p.online() ? "ONLINE" : "OFFLINE");

@@ -75,6 +75,22 @@ void test_rejects_garbage() {
   TEST_ASSERT_FALSE(decode(buf, n, out));                // unknown type
 }
 
+void test_typing_and_seen_types() {
+  Packet in, out;
+  uint8_t buf[kMaxFrame];
+  in.type = PacketType::Typing;
+  in.id = 1;
+  TEST_ASSERT_TRUE(decode(buf, encode(in, buf, sizeof(buf)), out));
+  TEST_ASSERT_EQUAL(PacketType::Typing, out.type);
+  in.type = PacketType::Seen;
+  in.id = 0x1234;
+  TEST_ASSERT_TRUE(decode(buf, encode(in, buf, sizeof(buf)), out));
+  TEST_ASSERT_EQUAL(PacketType::Seen, out.type);
+  TEST_ASSERT_EQUAL_HEX16(0x1234, out.id);
+  buf[6] = 8;  // first unassigned type
+  TEST_ASSERT_FALSE(decode(buf, kHeaderSize, out));
+}
+
 void test_payload_truncated_to_max() {
   Packet p;
   char big[400];
@@ -116,6 +132,7 @@ void setup() {
   RUN_TEST(test_header_layout);
   RUN_TEST(test_empty_payload);
   RUN_TEST(test_rejects_garbage);
+  RUN_TEST(test_typing_and_seen_types);
   RUN_TEST(test_payload_truncated_to_max);
   RUN_TEST(test_encode_buffer_too_small);
   RUN_TEST(test_dedupe_window);

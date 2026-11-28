@@ -39,6 +39,7 @@ const char* stateName(MsgState s) {
     case MsgState::Delivered: return "delivered";
     case MsgState::Failed: return "failed";
     case MsgState::Received: return "received";
+    case MsgState::Seen: return "seen";
   }
   return "?";
 }
@@ -73,6 +74,7 @@ void sendStatus(AsyncWebSocketClient* c) {
   peer["online"] = p.online();
   peer["name"] = p.displayName();
   peer["ago"] = p.agoMs();
+  peer["typing"] = p.typing();
   if (p.everHeard) {
     peer["rssi"] = p.rssi;
     peer["snr"] = p.snr;
@@ -164,6 +166,12 @@ void handleCommand(const Command& cmd) {
     uint32_t id = messengerSend(text, err);
     haveRef = false;
     if (!id) sendError(c, err, currentRef);
+
+  } else if (!strcmp(t, "typing")) {
+    messengerSetTyping(doc["on"] | true);
+
+  } else if (!strcmp(t, "seen")) {
+    messengerMarkSeen();
 
   } else if (!strcmp(t, "retry")) {
     messengerRetry(doc["id"].as<uint32_t>());

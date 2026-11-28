@@ -66,6 +66,11 @@ const char INDEX_HTML[] PROGMEM = R"RAWLITERAL(
       <p>ESTABLISHING UPLINK<span class="ell"></span></p>
     </div>
     <div id="messages"></div>
+    <div class="typing hidden" id="typing" aria-live="polite">
+      <span class="typing-label">▼ INCOMING SIGNAL</span>
+      <span class="typing-who" id="typingWho"></span>
+      <span class="wave"><i></i><i></i><i></i><i></i><i></i></span>
+    </div>
   </main>
 
   <button class="new-pill hidden" id="newPill">▼ INCOMING</button>
@@ -381,6 +386,8 @@ svg .fill { fill: currentColor; }
 .st.ack { color: var(--ok); text-shadow: var(--glow-g); }
 .st.tx { color: var(--signal); }
 .st.wait { color: var(--hold); }
+.st.seen { color: var(--ok); }
+.st.seen svg { width: 17px; }
 .st.err { color: var(--err); }
 .msg.queued { border-right-color: var(--hold); border-color: rgba(232, 197, 71, .35); background: repeating-linear-gradient(135deg, rgba(232, 197, 71, .07) 0 7px, transparent 7px 14px), var(--panel); }
 .msg.failed { border-right-color: var(--err); border-color: rgba(255, 85, 48, .45); background: linear-gradient(135deg, rgba(255, 85, 48, .12), rgba(255, 85, 48, .04)), var(--panel); cursor: pointer; }
@@ -511,6 +518,23 @@ svg .fill { fill: currentColor; }
 ::selection { background: var(--signal); color: var(--ink); }
 .msg .meta > span { white-space: nowrap; }
 
+/* ---------------------------------------------------------------- typing indicator */
+.typing {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 10px;
+  margin-top: 8px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line);
+  border-left: 2px solid var(--rx); font: 800 11.5px var(--mono); letter-spacing: .07em; color: var(--rx);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  animation: rx .2s ease-out;
+}
+.typing-who { color: var(--muted); }
+.wave { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+.wave i { width: 3px; height: 100%; background: var(--signal); transform-origin: bottom; animation: wave 1s ease-in-out infinite; }
+.wave i:nth-child(2) { animation-delay: .12s; } .wave i:nth-child(3) { animation-delay: .24s; }
+.wave i:nth-child(4) { animation-delay: .36s; } .wave i:nth-child(5) { animation-delay: .48s; }
+@keyframes wave { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
+.peer-status .typing-status { color: var(--signal); }
+.peer-status span.typing-status { animation: beacon 1s infinite; }
+
 )RAWLITERAL";
 
 const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
@@ -612,6 +636,7 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
     one: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     two: '<svg viewBox="0 0 24 24"><path d="M2.5 12.5L7 17l9.5-9.5M10.5 15.5L12 17l9.5-9.5"/></svg>',
     warn: '<svg viewBox="0 0 24 24"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17v.3"/></svg>',
+    eye: '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg>',
   };
 
   function statusHtml(m) {
@@ -620,6 +645,7 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
       case "queued":    return `<span class="st wait">${ICON.clock}HOLD · NO LINK</span>`;
       case "sending":   return `<span class="st tx">${ICON.one}TX</span>`;
       case "delivered": return `<span class="st ack">${ICON.two}ACK</span>`;
+      case "seen":      return `<span class="st seen">${ICON.eye}SEEN</span>`;
       case "failed":    return `<span class="st err">${ICON.warn}NO ACK · TAP TO RETRY</span>`;
     }
     return "";
@@ -708,7 +734,10 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
     updateEmpty();
     if (m.out || wasNear) scrollToBottom(true);
     else $("newPill").classList.remove("hidden");
-    if (!m.out) notify();
+    if (!m.out) {
+      notify();
+      reportSeen();
+    }
   }
 
   // ------------------------------------------------------------------ audio alert
@@ -766,6 +795,8 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
     if (!send({ t: "send", ref, text })) markTempFailed(ref);
     setTimeout(() => { if (state.temps.get(ref) === temp && temp.st === "pending") markTempFailed(ref); }, 6000);
     input.value = "";
+    typingSent = 0;  // the node clears "typing" on send
+    clearTimeout(typingIdle);
     updateComposer();
     input.focus();
   }
@@ -783,8 +814,37 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
     if (!send({ t: "send", ref: t.ref, text: t.text })) markTempFailed(t.ref);
   }
 
+  // ---- typing signal: refresh every 1.5 s while typing, stop when idle/cleared/sent
+  let typingSent = 0, typingIdle = null;
+  function signalTyping() {
+    if (!state.connected) return;
+    const hasText = input.value.trim().length > 0;
+    clearTimeout(typingIdle);
+    if (!hasText) return stopTyping();
+    if (Date.now() - typingSent > 1500) {
+      send({ t: "typing", on: true });
+      typingSent = Date.now();
+    }
+    typingIdle = setTimeout(stopTyping, 3000);
+  }
+  function stopTyping() {
+    clearTimeout(typingIdle);
+    if (typingSent) send({ t: "typing", on: false });
+    typingSent = 0;
+  }
+
+  // ---- seen: tell the node when this phone is actually showing the chat
+  function reportSeen() {
+    if (document.visibilityState === "visible" && state.connected && state.messages.some((m) => !m.out)) {
+      send({ t: "seen" });
+    }
+  }
+  document.addEventListener("visibilitychange", reportSeen);
+  window.addEventListener("focus", reportSeen);
+
   sendBtn.onclick = sendMessage;
-  input.addEventListener("input", updateComposer);
+  input.addEventListener("input", () => { updateComposer(); signalTyping(); });
+  input.addEventListener("blur", stopTyping);
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
@@ -826,10 +886,16 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
     $("peerAvatar").firstElementChild.textContent = callsign(p.name);
     dot.className = "dot " + (p.online ? "on" : "off");
     viz.setAttribute("class", "linkviz " + (p.online ? "up" : "down"));
-    if (p.online) statusText.textContent = `LINK UP · ${state.info.transport}`;
+    if (p.online && p.typing) statusText.textContent = "TRANSMITTING…";
+    else if (p.online) statusText.textContent = `LINK UP · ${state.info.transport}`;
     else if (p.ago < 0) statusText.textContent = "NOT ACQUIRED · TX WILL HOLD";
     else statusText.textContent = `LINK LOST · LAST ${fmtAgo(p.ago)}`;
     setMeter(p.rssi, p.online);
+    statusText.classList.toggle("typing-status", !!(p.online && p.typing));
+    const wasTyping = !$("typing").classList.contains("hidden");
+    $("typing").classList.toggle("hidden", !(p.online && p.typing));
+    $("typingWho").textContent = p.name.toUpperCase();
+    if (p.online && p.typing && !wasTyping) scrollToBottom(false);
 
     const q = linkQuality(p.rssi);
     const qc = !p.online ? "bad" : q >= 60 ? "good" : q >= 30 ? "warn" : "bad";
@@ -933,6 +999,7 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
           state.byId = new Map(state.messages.map((m) => [m.id, m]));
           state.historyBuffer = null;
           renderAll();
+          reportSeen();
         }
         break;
 

@@ -8,14 +8,15 @@ Each phone connects to its own ESP32's Wi-Fi hotspot and opens a chat page. The 
  Phone A ──Wi-Fi──▶ ESP32 node 1  ◀── ESP-NOW / LoRa radio ──▶  ESP32 node 2 ◀──Wi-Fi── Phone B
 ```
 
-![Firmware build](https://img.shields.io/badge/firmware-v2.1.0-ffad1f) ![Platform](https://img.shields.io/badge/platform-ESP32-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey)
+![Firmware build](https://img.shields.io/badge/firmware-v2.2.0-ffad1f) ![Platform](https://img.shields.io/badge/platform-ESP32-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 ---
 
 ## Features
 
 - **Works anywhere.** Nothing to install on the phone; any browser works.
-- **Delivery receipts.** ✓ sent, ✓✓ delivered (confirmed by the other node).
+- **Delivery and read receipts.** ✓ sent, ✓✓ delivered, 👁 seen (the other phone has the chat open).
+- **Typing indicator.** See when the other person is typing, like WhatsApp.
 - **Store-and-forward.** If the other node is off or out of range, messages wait on your node and are delivered automatically when it comes back (up to 30 minutes).
 - **Reliable delivery.** Automatic retries, duplicate filtering, and a send queue of 16 messages.
 - **Shared history.** The node keeps the last 60 messages, so reloading the page or connecting a second phone shows the full chat, including messages that arrived while no phone was connected.
@@ -58,7 +59,7 @@ Change names and passwords in **⚙ Settings** on each node.
 
 ### 3. No phone? Use USB
 
-Open a serial monitor at **115200 baud** (`pio device monitor`) and type a message. Commands: `/status`, `/name <name>`, `/reboot`, `/factory`, `/help`.
+Open a serial monitor at **115200 baud** (`pio device monitor`) and type a message. Commands: `/status`, `/typing`, `/seen`, `/name <name>`, `/reboot`, `/factory`, `/help`.
 
 ## Configuration
 

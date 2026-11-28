@@ -96,6 +96,7 @@
     one: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     two: '<svg viewBox="0 0 24 24"><path d="M2.5 12.5L7 17l9.5-9.5M10.5 15.5L12 17l9.5-9.5"/></svg>',
     warn: '<svg viewBox="0 0 24 24"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17v.3"/></svg>',
+    eye: '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg>',
   };
 
   function statusHtml(m) {
@@ -104,6 +105,7 @@
       case "queued":    return `<span class="st wait">${ICON.clock}HOLD · NO LINK</span>`;
       case "sending":   return `<span class="st tx">${ICON.one}TX</span>`;
       case "delivered": return `<span class="st ack">${ICON.two}ACK</span>`;
+      case "seen":      return `<span class="st seen">${ICON.eye}SEEN</span>`;
       case "failed":    return `<span class="st err">${ICON.warn}NO ACK · TAP TO RETRY</span>`;
     }
     return "";
@@ -192,7 +194,10 @@
     updateEmpty();
     if (m.out || wasNear) scrollToBottom(true);
     else $("newPill").classList.remove("hidden");
-    if (!m.out) notify();
+    if (!m.out) {
+      notify();
+      reportSeen();
+    }
   }
 
   // ------------------------------------------------------------------ audio alert
@@ -250,6 +255,8 @@
     if (!send({ t: "send", ref, text })) markTempFailed(ref);
     setTimeout(() => { if (state.temps.get(ref) === temp && temp.st === "pending") markTempFailed(ref); }, 6000);
     input.value = "";
+    typingSent = 0;  // the node clears "typing" on send
+    clearTimeout(typingIdle);
     updateComposer();
     input.focus();
   }
@@ -267,8 +274,37 @@
     if (!send({ t: "send", ref: t.ref, text: t.text })) markTempFailed(t.ref);
   }
 
+  // ---- typing signal: refresh every 1.5 s while typing, stop when idle/cleared/sent
+  let typingSent = 0, typingIdle = null;
+  function signalTyping() {
+    if (!state.connected) return;
+    const hasText = input.value.trim().length > 0;
+    clearTimeout(typingIdle);
+    if (!hasText) return stopTyping();
+    if (Date.now() - typingSent > 1500) {
+      send({ t: "typing", on: true });
+      typingSent = Date.now();
+    }
+    typingIdle = setTimeout(stopTyping, 3000);
+  }
+  function stopTyping() {
+    clearTimeout(typingIdle);
+    if (typingSent) send({ t: "typing", on: false });
+    typingSent = 0;
+  }
+
+  // ---- seen: tell the node when this phone is actually showing the chat
+  function reportSeen() {
+    if (document.visibilityState === "visible" && state.connected && state.messages.some((m) => !m.out)) {
+      send({ t: "seen" });
+    }
+  }
+  document.addEventListener("visibilitychange", reportSeen);
+  window.addEventListener("focus", reportSeen);
+
   sendBtn.onclick = sendMessage;
-  input.addEventListener("input", updateComposer);
+  input.addEventListener("input", () => { updateComposer(); signalTyping(); });
+  input.addEventListener("blur", stopTyping);
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
@@ -310,10 +346,16 @@
     $("peerAvatar").firstElementChild.textContent = callsign(p.name);
     dot.className = "dot " + (p.online ? "on" : "off");
     viz.setAttribute("class", "linkviz " + (p.online ? "up" : "down"));
-    if (p.online) statusText.textContent = `LINK UP · ${state.info.transport}`;
+    if (p.online && p.typing) statusText.textContent = "TRANSMITTING…";
+    else if (p.online) statusText.textContent = `LINK UP · ${state.info.transport}`;
     else if (p.ago < 0) statusText.textContent = "NOT ACQUIRED · TX WILL HOLD";
     else statusText.textContent = `LINK LOST · LAST ${fmtAgo(p.ago)}`;
     setMeter(p.rssi, p.online);
+    statusText.classList.toggle("typing-status", !!(p.online && p.typing));
+    const wasTyping = !$("typing").classList.contains("hidden");
+    $("typing").classList.toggle("hidden", !(p.online && p.typing));
+    $("typingWho").textContent = p.name.toUpperCase();
+    if (p.online && p.typing && !wasTyping) scrollToBottom(false);
 
     const q = linkQuality(p.rssi);
     const qc = !p.online ? "bad" : q >= 60 ? "good" : q >= 30 ? "warn" : "bad";
@@ -417,6 +459,7 @@
           state.byId = new Map(state.messages.map((m) => [m.id, m]));
           state.historyBuffer = null;
           renderAll();
+          reportSeen();
         }
         break;
 

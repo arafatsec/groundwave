@@ -9,6 +9,9 @@
 //   byte 6    packet type
 //   byte 7-8  message id (little endian)
 //   byte 9..  payload (UTF-8 text / node name), up to kMaxPayload bytes
+//
+// Hello payload: "<name>" or "<name>\x1F<4 hex seen id>" so a lost Seen
+// packet is repaired by the next presence beacon.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -30,6 +33,8 @@ enum class PacketType : uint8_t {
   Hello = 3,   // presence beacon, payload = node name
   Ping  = 4,   // range test, id = sequence
   Pong  = 5,   // range test reply
+  Typing = 6,  // id 1 = typing, 0 = stopped (no ACK, refreshed while typing)
+  Seen  = 7,   // id = wire id of the newest message the peer has displayed
 };
 
 struct Packet {
@@ -48,7 +53,7 @@ struct Packet {
   }
 };
 
-inline bool isKnownType(uint8_t t) { return t >= 1 && t <= 5; }
+inline bool isKnownType(uint8_t t) { return t >= 1 && t <= 7; }
 
 // Returns bytes written, or 0 if the buffer is too small.
 inline size_t encode(const Packet& p, uint8_t* out, size_t cap) {
