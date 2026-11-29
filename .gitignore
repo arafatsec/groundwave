@@ -28,3 +28,6 @@ credentials.local.txt
 *.kicad_prl
 fp-info-cache
 *.lck
+
+# research paper: kept local until all authors approve
+paper/
