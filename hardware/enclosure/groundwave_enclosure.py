@@ -50,8 +50,11 @@ BOOST = dict(x=62, y=58, l=33, w=18)      # 5 V boost (MT3608 class) -> carrier 
 # front composition (cover top face), centred on the width
 CY = OW / 2
 # bottom to top: SOS button, status light bar, e-paper window, wordmark, solar panel
-SOS = dict(x=24.0, hole=16.2, well=30.0, well_depth=1.4)
-LIGHT = dict(x=42.0, length=26.0, width=3.2)
+# bottom row: SOS button beside the speaker grille (push-to-talk speaker, also every status sound)
+SOS = dict(x=24.0, y=CY - 19.0, hole=16.2, well=30.0, well_depth=1.4)
+SPEAKER = dict(x=27.0, y=CY + 19.0, grille_r=10.0, hole=1.5, pitch=2.7, ring_id=23.6, ring_od=27.0, ring_h=3.0)  # 23 mm speaker
+MIC = dict(x=44.0, y=CY + 25.0, d=1.2)    # INMP441 behind a 1.2 mm port, sealed by a foam ring
+LIGHT = dict(x=44.0, length=26.0, width=3.2)
 DISPLAY = dict(x=68.0, win=28.0, bezel=32.0, bezel_depth=0.6, mod_x=33.5, mod_y=48.5)  # 1.54" e-paper module
 WORDMARK = dict(x=89.0, width=40.0, depth=0.6)
 SOLAR = dict(x=116.5, l=44.0, w=66.0, depth=0.8, cable_d=3.0)   # 66 x 44 mm ETFE sticker panel
@@ -63,6 +66,7 @@ PCB_HOLES = [(56.0, 4.5), (56.0, 69.5), (8.5, 36.0)]       # PCB coordinates (ge
 USB = dict(y=PCB_Y0 + 37.0, z=FLOOR + PCB_STANDOFF + 1.6 + 8.5 + 3.1, w=12.0, h=7.0)
 GLAND = dict(y=WALL + 66, z=FLOOR + 14, d=12.6)
 SMA = dict(y=WALL + 63, z=FLOOR + 22, d=6.6)
+TALK = dict(x=45.0, z=26.0, d=12.2)       # 12 mm push-to-talk button in the left side wall
 KEYHOLES = [(OL - 40.0, OW / 2 - 22.0), (OL - 40.0, OW / 2 + 22.0)]
 
 BACK_TEXT = [("GROUNDWAVE NODE v1", 4.2, "bold", 46.0),
@@ -162,6 +166,7 @@ def make_body():
                                through_wall_x(-1, USB["y"] + USB["w"] / 2 - USB["h"] / 2, USB["z"], USB["h"])])
     gland = through_wall_x(-1, GLAND["y"], GLAND["z"], GLAND["d"])
     sma = through_wall_x(OL - WALL - 1, SMA["y"], SMA["z"], SMA["d"])
+    talk = Manifold.cylinder(WALL + 2, TALK["d"] / 2, TALK["d"] / 2, SEG).rotate((-90, 0, 0)).translate((TALK["x"], -1, TALK["z"]))
 
     # keyhole: screw head enters the round hole, the node then slides down onto the slot above it
     keyholes = union([cyl(x, y, -0.1, FLOOR + 0.2, 8.0) +
@@ -170,7 +175,7 @@ def make_body():
     back_text = back_lettering(depth=0.6)
 
     body = shell + bosses + cradle + fences + bat_ridge
-    return body - screws - bat_holes - usb - gland - sma - keyholes - back_text - standoff_holes
+    return body - screws - bat_holes - usb - gland - sma - talk - keyholes - back_text - standoff_holes
 
 
 def back_lettering(depth, z0=-0.1):
@@ -189,13 +194,27 @@ def make_cover():
 
     top = COVER_H
     under = top - TOP   # underside of the face skin
-    sos_well = cyl(SOS["x"], CY, top - SOS["well_depth"], SOS["well_depth"] + 0.1, SOS["well"])
-    sos_hole = cyl(SOS["x"], CY, -0.1, top + 0.2, SOS["hole"])
+    sos_well = cyl(SOS["x"], SOS["y"], top - SOS["well_depth"], SOS["well_depth"] + 0.1, SOS["well"])
+    sos_hole = cyl(SOS["x"], SOS["y"], -0.1, top + 0.2, SOS["hole"])
 
     # status light bar; the WS2812 and the piezo share one closed cavity behind it
     light = pill_y(LIGHT["x"], CY, -0.1, top + 0.2, LIGHT["length"], LIGHT["width"])
-    cavity = rrect(LIGHT["x"], CY, under - 6, 12.0, 44.0, 6, 2.5) - rrect(LIGHT["x"], CY, under - 6.1, 9.6, 41.6, 6.2, 1.5)
-    sound = union([cyl(LIGHT["x"] + dx, CY + sy * 17.5, -0.1, top + 0.2, 1.2) for dx in (-2.5, 0, 2.5) for sy in (-1, 1)])
+    cavity = rrect(LIGHT["x"], CY, under - 6, 7.2, 32.0, 6, 2.0) - rrect(LIGHT["x"], CY, under - 6.1, 4.8, 29.6, 6.2, 1.0)
+
+    # speaker: hexagonal hole field over a 23 mm speaker held in a ring behind the face
+    sp = SPEAKER
+    holes = []
+    rows = int(sp["grille_r"] / (sp["pitch"] * 0.866)) + 1
+    for r in range(-rows, rows + 1):
+        for c in range(-rows - 1, rows + 2):
+            dx = r * sp["pitch"] * 0.866
+            dy = c * sp["pitch"] + (sp["pitch"] / 2 if r % 2 else 0)
+            if dx * dx + dy * dy <= (sp["grille_r"] - sp["hole"] / 2) ** 2:
+                holes.append(cyl(sp["x"] + dx, sp["y"] + dy, -0.1, top + 0.2, sp["hole"]))
+    sound = union(holes)
+    speaker_ring = cyl(sp["x"], sp["y"], under - sp["ring_h"], sp["ring_h"], sp["ring_od"]) -         cyl(sp["x"], sp["y"], under - sp["ring_h"] - 0.1, sp["ring_h"] + 0.2, sp["ring_id"])
+    mic_port = cyl(MIC["x"], MIC["y"], -0.1, top + 0.2, MIC["d"])
+    mic_ring = cyl(MIC["x"], MIC["y"], under - 2.0, 2.0, 8.0) - cyl(MIC["x"], MIC["y"], under - 2.1, 2.2, 5.0)
 
     # e-paper: framed window in a shallow bezel, module held by a frame behind the skin
     d = DISPLAY
@@ -210,8 +229,8 @@ def make_cover():
     solar_lead = cyl(SOLAR["x"] - SOLAR["l"] / 2 + 4, CY + SOLAR["w"] / 2 - 5, -0.1, top + 0.2, SOLAR["cable_d"])
     wordmark = wordmark_solid(WORDMARK["depth"] + 0.1, top - WORDMARK["depth"])
 
-    cover = shell + pillars + cavity + frame
-    return cover - inserts - sos_well - sos_hole - light - sound - window - bezel - solar - solar_lead - wordmark
+    cover = shell + pillars + cavity + frame + speaker_ring + mic_ring
+    return cover - inserts - sos_well - sos_hole - light - sound - mic_port - window - bezel - solar - solar_lead - wordmark
 
 
 def wordmark_solid(depth, z0):
@@ -395,7 +414,7 @@ def main():
     zc = BODY_H + GASKET_T
     word_ink = wordmark_solid(WORDMARK["depth"], COVER_H - WORDMARK["depth"])
     glow = pill_y(LIGHT["x"], CY, COVER_H - 0.8, 0.7, LIGHT["length"] - 0.4, LIGHT["width"] - 0.4)
-    cap_placed = cap.translate((SOS["x"], CY, COVER_H - SOS["well_depth"]))
+    cap_placed = cap.translate((SOS["x"], SOS["y"], COVER_H - SOS["well_depth"]))
     assembled = [(body, charcoal), (gasket, "#2a2c30", ), (cover.translate((0, 0, zc)), chalk),
                  (word_ink.translate((0, 0, zc)), ink), (glow.translate((0, 0, zc)), amber), (cap_placed.translate((0, 0, zc)), red)]
     assembled[1] = (gasket.translate((0, 0, BODY_H)), "#2a2c30")
@@ -408,7 +427,7 @@ def main():
            "Back · wall mount", "Keyhole mounts, hidden screws, research credit", elev=12, azim=20, rotate=upright)
     exploded = [(body, charcoal), (gasket.translate((0, 0, BODY_H + 16)), "#2a2c30"),
                 (cover.translate((0, 0, BODY_H + 38)), chalk), (word_ink.translate((0, 0, BODY_H + 38)), ink),
-                (glow.translate((0, 0, BODY_H + 38)), amber), (cap.translate((SOS["x"], CY, BODY_H + 38 + COVER_H + 10)), red)]
+                (glow.translate((0, 0, BODY_H + 38)), amber), (cap.translate((SOS["x"], SOS["y"], BODY_H + 38 + COVER_H + 10)), red)]
     exploded += [(m.translate((0, 0, BODY_H + 38)), c) for m, c in face_props()]
     render(exploded, os.path.join(ren_dir, "exploded.png"), "Exploded view", "Body · TPU gasket · front cover with e-paper and solar panel · SOS cap",
            elev=26, azim=-58, margin=0.1)

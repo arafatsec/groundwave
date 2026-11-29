@@ -49,9 +49,12 @@ enum class PacketType : uint8_t {
   Pong   = 5,  // range test reply
   Typing = 6,  // id 1 = typing, 0 = stopped (no ACK, refreshed while typing)
   Seen   = 7,  // id = wire id of the newest message the peer has displayed
+  VoiceChunk = 8,   // id = voice clip wire id; payload = seq | mode | codec frames
+  VoiceEnd   = 9,   // id = clip; payload = chunks | mode | frames (LE16); must be ACKed
+  VoiceNack  = 10,  // id = clip; payload = bitmap of chunks received so far
 };
 
-inline bool isKnownType(uint8_t t) { return t >= 1 && t <= 7; }
+inline bool isKnownType(uint8_t t) { return t >= 1 && t <= 10; }
 
 struct Packet {
   PacketType type = PacketType::Data;
@@ -62,7 +65,7 @@ struct Packet {
   uint8_t len = 0;
   uint8_t payload[kMaxPayload] = {};
 
-  void setPayload(const char* s, size_t n) {
+  void setPayload(const void* s, size_t n) {
     if (n > kMaxPayload) n = kMaxPayload;
     memcpy(payload, s, n);
     len = (uint8_t)n;
@@ -215,6 +218,105 @@ class DedupeWindow {
   uint32_t at_[N] = {};
   bool used_[N] = {};
   size_t next_ = 0;
+};
+
+// ------------------------------------------------------------------ voice
+// Push-to-talk clips are Codec2 frames split into chunks. Live chunks are sent
+// while the button is held; VoiceEnd closes the clip and is ACKed only when the
+// receiver holds every chunk, otherwise it answers VoiceNack with a bitmap so
+// the sender repeats just the missing ones.
+
+// Codec2 modes (same numbers as CODEC2_MODE_*) and their frame sizes.
+struct VoiceModeInfo {
+  uint8_t mode;
+  uint8_t frameBytes;   // codec2_bytes_per_frame()
+  uint8_t frameMs;      // 20 or 40 ms of speech per frame
+  uint16_t bitrate;
+};
+constexpr VoiceModeInfo kVoiceModes[] = {
+    {0, 8, 20, 3200}, {1, 6, 20, 2400}, {2, 8, 40, 1600}, {3, 7, 40, 1400},
+    {4, 7, 40, 1300}, {5, 6, 40, 1200}, {8, 4, 40, 700},
+};
+inline const VoiceModeInfo* voiceMode(uint8_t mode) {
+  for (const auto& m : kVoiceModes)
+    if (m.mode == mode) return &m;
+  return nullptr;
+}
+
+constexpr size_t kVoiceChunkHeader = 2;     // seq, mode
+constexpr size_t kVoiceMaxChunks = 128;
+constexpr size_t kVoiceMaxBytes = 6400;     // 16 s at 3200 bit/s
+
+// Codec bytes per chunk: a whole number of frames that fits the payload limit.
+inline size_t voiceChunkBytes(uint8_t mode, size_t maxPayload) {
+  const VoiceModeInfo* m = voiceMode(mode);
+  if (!m || maxPayload <= kVoiceChunkHeader) return 0;
+  size_t room = maxPayload - kVoiceChunkHeader;
+  if (room > 160) room = 160;  // keep frames short: less lost per dropped packet
+  return room - room % m->frameBytes;
+}
+
+// Receiver side: collects chunks of one clip in any order.
+class VoiceAssembly {
+ public:
+  void reset(uint8_t from, uint16_t clip, uint8_t mode, size_t chunkBytes) {
+    from_ = from;
+    clip_ = clip;
+    mode_ = mode;
+    chunkBytes_ = chunkBytes;
+    total_ = 0;
+    size_ = 0;
+    memset(have_, 0, sizeof(have_));
+    active_ = true;
+  }
+  bool matches(uint8_t from, uint16_t clip) const { return active_ && from_ == from && clip_ == clip; }
+  bool active() const { return active_; }
+  void clear() { active_ = false; }
+
+  // Stores chunk `seq`. false = invalid (wrong mode, too big, out of range).
+  bool add(uint8_t seq, uint8_t mode, const uint8_t* data, size_t n) {
+    if (!active_ || mode != mode_ || seq >= kVoiceMaxChunks || n == 0 || n > chunkBytes_) return false;
+    size_t off = (size_t)seq * chunkBytes_;
+    if (off + n > kVoiceMaxBytes) return false;
+    memcpy(buf_ + off, data, n);
+    have_[seq / 8] |= (uint8_t)(1 << (seq % 8));
+    if (off + n > size_) size_ = off + n;
+    if (n < chunkBytes_) lastLen_ = n, lastSeq_ = seq;
+    return true;
+  }
+  bool has(uint8_t seq) const { return seq < kVoiceMaxChunks && (have_[seq / 8] >> (seq % 8)) & 1; }
+
+  // Called on VoiceEnd. true = every chunk is here.
+  bool complete(uint8_t chunks, uint16_t frames) {
+    total_ = chunks;
+    frames_ = frames;
+    if (chunks == 0 || chunks > kVoiceMaxChunks) return false;
+    for (uint8_t i = 0; i < chunks; i++)
+      if (!has(i)) return false;
+    const VoiceModeInfo* m = voiceMode(mode_);
+    size_ = m ? (size_t)frames * m->frameBytes : 0;
+    return size_ > 0 && size_ <= kVoiceMaxBytes && size_ <= (size_t)chunks * chunkBytes_;
+  }
+  // Bitmap of received chunks for VoiceNack (one bit per chunk, LSB first).
+  size_t bitmap(uint8_t* out, size_t chunks) const {
+    size_t n = (chunks + 7) / 8;
+    memcpy(out, have_, n);
+    return n;
+  }
+
+  const uint8_t* data() const { return buf_; }
+  size_t size() const { return size_; }
+  uint8_t mode() const { return mode_; }
+  uint16_t frames() const { return frames_; }
+  uint16_t clip() const { return clip_; }
+
+ private:
+  bool active_ = false;
+  uint8_t from_ = 0, mode_ = 0, total_ = 0, lastSeq_ = 0;
+  uint16_t clip_ = 0, frames_ = 0;
+  size_t chunkBytes_ = 0, size_ = 0, lastLen_ = 0;
+  uint8_t have_[kVoiceMaxChunks / 8] = {};
+  uint8_t buf_[kVoiceMaxBytes] = {};
 };
 
 }  // namespace gw

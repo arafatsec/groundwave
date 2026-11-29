@@ -203,6 +203,61 @@ void test_dedupe_window() {
   TEST_ASSERT_FALSE(d.seen(2, 10, 2000));
 }
 
+// ---------------------------------------------------------------- voice
+void test_voice_chunk_size_whole_frames() {
+  TEST_ASSERT_EQUAL(160, gw::voiceChunkBytes(0, gw::kMaxPayload));   // 3200: 8-byte frames
+  TEST_ASSERT_EQUAL(156, gw::voiceChunkBytes(8, gw::kMaxPayload));   // 700C: 4-byte frames
+  TEST_ASSERT_EQUAL(154, gw::voiceChunkBytes(4, gw::kMaxPayload));   // 1300: 7-byte frames
+  TEST_ASSERT_EQUAL(0, gw::voiceChunkBytes(99, gw::kMaxPayload));    // unknown mode
+  TEST_ASSERT_EQUAL(0, gw::voiceChunkBytes(0, 2));
+}
+
+static gw::VoiceAssembly va;  // 6.4 KB: keep it off the test task's stack
+
+void test_voice_assembly_out_of_order() {
+  const size_t cb = gw::voiceChunkBytes(0, gw::kMaxPayload);
+  uint8_t chunk[160];
+  va.reset(2, 77, 0, cb);
+  // three chunks: 160 + 160 + 40 bytes = 45 frames of 8 bytes, delivered 2, 0, 1
+  for (int seq : {2, 0, 1}) {
+    size_t n = seq == 2 ? 40 : cb;
+    memset(chunk, 0x10 + seq, n);
+    TEST_ASSERT_TRUE(va.add((uint8_t)seq, 0, chunk, n));
+  }
+  TEST_ASSERT_TRUE(va.complete(3, 45));
+  TEST_ASSERT_EQUAL(360, va.size());
+  TEST_ASSERT_EQUAL_HEX8(0x10, va.data()[0]);
+  TEST_ASSERT_EQUAL_HEX8(0x11, va.data()[160]);
+  TEST_ASSERT_EQUAL_HEX8(0x12, va.data()[359]);
+}
+
+void test_voice_assembly_reports_missing() {
+  const size_t cb = gw::voiceChunkBytes(8, gw::kMaxPayload);
+  uint8_t chunk[160] = {};
+  va.reset(2, 78, 8, cb);
+  TEST_ASSERT_TRUE(va.add(0, 8, chunk, cb));
+  TEST_ASSERT_TRUE(va.add(2, 8, chunk, cb));
+  TEST_ASSERT_FALSE(va.complete(3, 117));  // chunk 1 missing
+  uint8_t map[16];
+  TEST_ASSERT_EQUAL(1, va.bitmap(map, 3));
+  TEST_ASSERT_EQUAL_HEX8(0x05, map[0]);    // chunks 0 and 2
+  TEST_ASSERT_FALSE(va.add(1, 0, chunk, cb));            // wrong codec mode
+  TEST_ASSERT_FALSE(va.add(200, 8, chunk, cb));          // out of range
+  TEST_ASSERT_FALSE(va.add(1, 8, chunk, cb + 1));        // larger than a chunk
+  TEST_ASSERT_TRUE(va.add(1, 8, chunk, cb));
+  TEST_ASSERT_TRUE(va.complete(3, 117));
+  TEST_ASSERT_TRUE(va.matches(2, 78));
+  TEST_ASSERT_FALSE(va.matches(3, 78));
+}
+
+void test_voice_frame_count_cannot_overflow() {
+  const size_t cb = gw::voiceChunkBytes(0, gw::kMaxPayload);
+  uint8_t chunk[160] = {};
+  va.reset(2, 79, 0, cb);
+  TEST_ASSERT_TRUE(va.add(0, 0, chunk, cb));
+  TEST_ASSERT_FALSE(va.complete(1, 500));  // claims more frames than were sent
+}
+
 void setup() {
   delay(2000);  // let the serial monitor attach
   setKey(&gcmA, 0xA5);
@@ -223,6 +278,10 @@ void setup() {
   RUN_TEST(test_replay_out_of_order_window);
   RUN_TEST(test_replay_older_boot_rejected);
   RUN_TEST(test_dedupe_window);
+  RUN_TEST(test_voice_chunk_size_whole_frames);
+  RUN_TEST(test_voice_assembly_out_of_order);
+  RUN_TEST(test_voice_assembly_reports_missing);
+  RUN_TEST(test_voice_frame_count_cannot_overflow);
   UNITY_END();
 }
 

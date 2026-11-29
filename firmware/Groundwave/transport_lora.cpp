@@ -131,4 +131,8 @@ const char* transportName() { return "LoRa"; }
 
 uint32_t transportFrequencyHz() { return LORA_BAND_HZ; }
 
+
+uint32_t transportAirtimeMs(size_t len) { return 300 + len * 8; }  // RYLR998 default SF9/125k, rough
+bool transportBusy() { return busy || qCount > 0; }
+
 #endif

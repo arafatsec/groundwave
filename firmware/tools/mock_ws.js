@@ -9,6 +9,7 @@
     { id: nextId++, out: true, st: "delivered", text: "Loud and clear 👋", ts: now - 3600e3 * 26 + 60e3 },
     { id: nextId++, out: false, st: "received", text: "Meet at the gate in 10 min?", ts: now - 600e3, rssi: -61, snr: 33 },
     { id: nextId++, out: true, st: "delivered", text: "On my way", ts: now - 540e3 },
+    { id: nextId++, out: false, st: "received", text: "", voice: { ms: 4200, av: true }, ts: now - 300e3, rssi: -63, snr: 30 },
     { id: nextId++, out: true, st: "queued", text: "I'm here, where are you?", ts: now - 30e3 },
   ];
   let peerOnline = true;

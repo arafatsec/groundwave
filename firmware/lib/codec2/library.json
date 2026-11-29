@@ -1,0 +1,10 @@
+{
+  "name": "codec2",
+  "version": "1.2.0",
+  "license": "LGPL-2.1",
+  "frameworks": "*",
+  "platforms": "*",
+  "build": {
+    "flags": ["-D__EMBEDDED__", "-O2", "-Wno-unused-variable", "-Wno-unused-function", "-Wno-maybe-uninitialized", "-Wno-unused-but-set-variable"]
+  }
+}

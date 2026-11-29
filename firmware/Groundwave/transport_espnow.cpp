@@ -83,4 +83,8 @@ const char* transportName() { return "ESP-NOW"; }
 
 uint32_t transportFrequencyHz() { return 2412000000UL + (settings.channel - 1) * 5000000UL; }
 
+
+uint32_t transportAirtimeMs(size_t) { return 0; }
+bool transportBusy() { return false; }
+
 #endif

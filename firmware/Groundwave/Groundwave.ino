@@ -17,7 +17,10 @@
 //   indicator.*         status signals: WS2812 LED + passive buzzer patterns
 //   display.*           1.54" e-paper: Wi-Fi QR, link, battery, last message, SOS
 //   battery.*           cell voltage on GPIO35
+//   audio.*             push-to-talk: I2S mic + speaker, Codec2 voice
+//   transport_sx1262    long-range SX1262 LoRa radio (Node v2)
 
+#include "audio.h"
 #include "battery.h"
 #include "config.h"
 #include "console.h"
@@ -40,12 +43,37 @@ static bool sosAlert = false;
 static uint32_t sosAt = 0;
 static String lastText;
 
+// push-to-talk state (loop task)
+static bool talkHeld = false;
+static uint32_t talkDownAt = 0;
+static uint32_t talkStopAt = 0;     // console /talk: stop at this time (0 = button controls)
+static bool talkFinishing = false;
+
+static void playStoredClip(uint32_t msgId) {
+  static uint8_t clip[6400];
+  uint8_t mode;
+  size_t n = messengerVoiceCopy(msgId, clip, sizeof(clip), mode);
+  if (n) audioPlayClip(mode, clip, n);
+}
+
+static void onVoiceLive(uint8_t mode, const uint8_t* frames, size_t len, bool start, bool end) {
+  if (!audioReady()) return;
+  if (start) audioPlayBegin(mode);
+  if (len) audioPlayFeed(frames, len);
+  if (end) audioPlayEnd();
+}
+
 static void onMessage(const ChatMessage& m) {
   webOnMessage(m);
   consoleOnMessage(m);
   if (!m.outgoing && m.id > lastIncomingId) {   // a new incoming message (not a state update)
     lastIncomingId = m.id;
-    lastText = m.text;
+    if (m.isVoice()) {
+      lastText = "Voice message, " + String((m.voiceMs() + 500) / 1000) + " s";
+      if (!m.voiceLive && audioReady()) playStoredClip(m.id);  // a stored clip: play it now
+    } else {
+      lastText = m.text;
+    }
     if (unread < 255) unread++;
     if (m.text.startsWith(kSosMarker)) {
       sosAlert = true;
@@ -87,6 +115,60 @@ static void onPeer() {
   consoleOnPeer();
 }
 
+// Push-to-talk: hold TALK, speak, release. Encoded frames flow from the audio
+// task to the messenger, which streams them live or sends the clip on release.
+static void beginTalk() {
+  uint8_t mode = messengerVoiceMode();
+  if (!audioBegin() || !messengerVoiceStart(mode)) return;
+  if (!audioStartTalk(mode)) {
+    messengerVoiceStop();
+    return;
+  }
+  talkHeld = true;
+  talkFinishing = false;
+  Serial.println("[VOICE] Recording... release TALK to send");
+}
+
+static void endTalk() {
+  if (!talkHeld) return;
+  talkHeld = false;
+  talkFinishing = true;
+  audioStopTalk();
+}
+
+void talkForMs(uint32_t ms) {   // console /talk <seconds>
+  if (talkHeld || talkFinishing) return;
+  beginTalk();
+  if (talkHeld) talkStopAt = millis() + ms;
+}
+
+static void serviceTalk() {
+  if (settings.audio && !talkStopAt) {
+    bool down = digitalRead(PIN_TALK_BTN) == LOW;
+    if (down && !talkHeld && !talkFinishing) {
+      if (!talkDownAt) talkDownAt = millis();
+      if (millis() - talkDownAt > 60) beginTalk();       // debounce
+    } else if (!down) {
+      talkDownAt = 0;
+      if (talkHeld) endTalk();
+    }
+  }
+  if (talkStopAt && (int32_t)(millis() - talkStopAt) >= 0) {
+    talkStopAt = 0;
+    endTalk();
+  }
+  if (talkHeld || talkFinishing) {
+    uint8_t buf[256];
+    size_t n;
+    while ((n = audioReadEncoded(buf, sizeof(buf))) > 0) messengerVoiceFeed(buf, n);
+    if (talkFinishing && !audioTalking()) {
+      talkFinishing = false;
+      uint32_t id = messengerVoiceStop();
+      Serial.println(id ? "[VOICE] Sent" : "[VOICE] Too short, not sent");
+    }
+  }
+}
+
 // Hold the BOOT button for 5 s while running to erase settings.
 static void serviceBootButton() {
   if (digitalRead(PIN_BOOT_BTN) == LOW) {
@@ -124,6 +206,7 @@ void setup() {
   Serial.printf("\n[BOOT] Groundwave v%s\n", FW_VERSION);
   pinMode(PIN_BOOT_BTN, INPUT_PULLUP);
   pinMode(PIN_SOS_BTN, INPUT_PULLUP);
+  pinMode(PIN_TALK_BTN, INPUT);   // GPIO39 has no internal pull-up: the carrier fits 10k
 
   settingsLoad();
   Serial.printf("[BOOT] %s (addr %u) <-> addr %u, network %u\n", settings.nodeName.c_str(), settings.nodeAddr,
@@ -140,10 +223,12 @@ void setup() {
   ev.onPeer = onPeer;
   ev.onRange = webOnRange;
   ev.onCleared = webOnCleared;
+  ev.onVoiceLive = onVoiceLive;
   messengerBegin(ev);
 
   consoleBegin();
   displayBegin();   // own task; harmless with no panel attached
+  if (settings.audio) audioBegin();
 }
 
 void loop() {
@@ -153,5 +238,6 @@ void loop() {
   indicatorLoop();
   serviceBootButton();
   serviceSosButton();
+  serviceTalk();
   serviceDisplay();
 }

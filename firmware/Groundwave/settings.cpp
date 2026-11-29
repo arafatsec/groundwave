@@ -17,6 +17,9 @@ Settings settingsDefaults() {
   s.apSsid = String(PRODUCT_NAME) + "-" + String(s.nodeAddr);
   s.apPass = DEFAULT_AP_PASS;
   s.sound = DEFAULT_SOUND;
+  s.loraPreset = 1;
+  s.txPower = LORA_TX_DBM;
+  s.audio = false;
   s.netKey = DEFAULT_NET_KEY;
   return s;
 }
@@ -66,6 +69,9 @@ void settingsLoad() {
   settings.apSsid    = prefs.getString("ssid", d.apSsid);
   settings.apPass    = prefs.getString("pass", d.apPass);
   settings.sound     = prefs.getBool("sound", d.sound);
+  settings.loraPreset = prefs.getUChar("preset", d.loraPreset);
+  settings.txPower   = prefs.getChar("txdbm", d.txPower);
+  settings.audio     = prefs.getBool("audio", d.audio);
   settings.netKey    = prefs.getString("key", d.netKey);
   prefs.end();
 
@@ -95,6 +101,14 @@ bool settingsValidate(const Settings& s, String& error) {
     return false;
   }
 #else
+  if (s.loraPreset >= kLoraPresetCount) {
+    error = "Unknown range preset";
+    return false;
+  }
+  if (s.txPower < 2 || s.txPower > LORA_MAX_DBM) {
+    error = "Transmit power must be 2-22 dBm";
+    return false;
+  }
   if (s.networkId < 1) {
     error = "Network ID must be 1-255";
     return false;
@@ -131,6 +145,9 @@ bool settingsSave(const Settings& s, String& error) {
   prefs.putString("ssid", s.apSsid);
   prefs.putString("pass", s.apPass);
   prefs.putBool("sound", s.sound);
+  prefs.putUChar("preset", s.loraPreset);
+  prefs.putChar("txdbm", s.txPower);
+  prefs.putBool("audio", s.audio);
   prefs.putString("key", s.netKey);
   if (loraChanged) prefs.putBool("loraDirty", true);
   prefs.end();

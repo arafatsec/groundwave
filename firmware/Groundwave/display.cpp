@@ -12,6 +12,7 @@
 namespace {
 
 GxEPD2_BW<GxEPD2_154_D67, GxEPD2_154_D67::HEIGHT> epd(GxEPD2_154_D67(PIN_EPD_CS, PIN_EPD_DC, PIN_EPD_RST, PIN_EPD_BUSY));
+SPIClass epdSpi(HSPI);  // own bus: the LoRa radio has VSPI to itself
 
 DisplayState pending, shown;
 bool havePending = false;
@@ -179,8 +180,8 @@ void render(const DisplayState& s, bool full) {
 }
 
 void displayTask(void*) {
-  SPI.begin(PIN_EPD_CLK, -1, PIN_EPD_DIN, PIN_EPD_CS);
-  epd.init(0, true, 2, false, SPI, SPISettings(4000000, MSBFIRST, SPI_MODE0));
+  epdSpi.begin(PIN_EPD_CLK, -1, PIN_EPD_DIN, PIN_EPD_CS);
+  epd.init(0, true, 2, false, epdSpi, SPISettings(4000000, MSBFIRST, SPI_MODE0));
   pinMode(PIN_EPD_BUSY, INPUT_PULLDOWN);   // no panel attached -> reads "not busy", never hangs
   epd.setRotation(EPD_ROTATION);
   uint32_t lastFull = 0;

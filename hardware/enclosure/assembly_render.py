@@ -4,7 +4,7 @@
 
 Uses the real KiCad 3D export of the carrier board (hardware/pcb/out/groundwave-carrier.glb,
 regenerate with `kicad-cli pcb export glb`) and dimensionally modelled modules:
-ESP32 DevKitC on its sockets, RYLR998 LoRa standing in its socket, 2 x 18650 cells in
+ESP32 DevKitC on its sockets, the Ra-01SH SX1262 LoRa module with its antenna pigtail, 2 x 18650 cells in
 holders, the CN3791 MPPT charger and the 5 V boost board, plus the cables between them.
 Requires: pip install manifold3d numpy matplotlib trimesh
 """
@@ -84,12 +84,16 @@ def devkit():
 
 
 def lora():
-    """REYAX RYLR998 standing in its 5-pin socket (board 27.6 x 15.6 mm)."""
-    cx, y, z = E.PCB_X0 + 45.08, E.PCB_Y0 + 14.0, SOCKET_TOP
-    board = box(cx - 7.8, y - 0.5, z, cx + 7.8, y + 0.5, z + 27.6)
-    shield = box(cx - 6.5, y + 0.5, z + 3.0, cx + 6.5, y + 2.7, z + 17.0)
-    ufl = Manifold.cylinder(1.2, 1.2, 1.2, 24).rotate((-90, 0, 0)).translate((cx + 4.0, y + 0.5, z + 23.5))
-    return [(board, "#16355c"), (shield, "#c9ccd1"), (ufl, "#d8b45a")]
+    """Ai-Thinker Ra-01SH (SX1262) soldered flat on the carrier, 17 x 16 mm, plus its U.FL pigtail."""
+    x0, y0, z = E.PCB_X0 + 30.2, E.PCB_Y0 + 2.5, PCB_Z + 1.6
+    board = box(x0, y0, z, x0 + 16.6, y0 + 17.0, z + 1.0)
+    shield = box(x0 + 1.5, y0 + 2.0, z + 1.0, x0 + 15.1, y0 + 15.0, z + 3.0)
+    # pigtail: U.FL (PCB 27.3, 3) -> along the floor and the side wall -> SMA on the top wall
+    ufl = (E.PCB_X0 + 27.3, E.PCB_Y0 + 3.0, z + 1.2)
+    sma = (E.OL - E.WALL - 2.0, E.SMA["y"], E.SMA["z"])
+    pig = wire([ufl, (ufl[0], ufl[1], z + 5), (ufl[0] - 4, E.WALL + 1.5, z + 5), (E.OL - 30, E.WALL + 1.5, E.BODY_H - 6),
+                (E.OL - E.WALL - 3, E.WALL + 6, E.BODY_H - 6), (E.OL - E.WALL - 3, sma[1], sma[2]), sma], d=1.4)
+    return [(board, "#1b3f73"), (shield, "#c9ccd1"), (pig, "#1c1d20")]
 
 
 def batteries():
@@ -168,10 +172,10 @@ def main():
     charcoal, chalk = "#3a3d42", "#ece9e2"
 
     E.render([(body, charcoal)] + internals, os.path.join(ren, "assembly-open.png"), "Inside the Groundwave Node",
-             "Carrier PCB · ESP32 DevKitC · RYLR998 LoRa · 2 × 18650 · MPPT charger · 5 V boost", elev=48, azim=-62, margin=0.13)
+             "Carrier v2 · ESP32 DevKitC · SX1262 LoRa · 2 × 18650 · MPPT charger · 5 V boost", elev=48, azim=-62, margin=0.13)
 
     lift = 70.0
-    cap = E.make_sos_cap().translate((E.SOS["x"], E.CY, E.COVER_H - E.SOS["well_depth"]))
+    cap = E.make_sos_cap().translate((E.SOS["x"], E.SOS["y"], E.COVER_H - E.SOS["well_depth"]))
     ink = E.wordmark_solid(E.WORDMARK["depth"], E.COVER_H - E.WORDMARK["depth"])
     zc = E.BODY_H + lift
     E.render([(body, charcoal)] + internals +

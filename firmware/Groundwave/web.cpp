@@ -1,4 +1,10 @@
 #include "web.h"
+#include <memory>
+#include "audio.h"
+#include "protocol.h"
+extern "C" {
+#include <codec2.h>
+}
 #include "battery.h"
 #include <ArduinoJson.h>
 #include <AsyncTCP.h>
@@ -47,12 +53,74 @@ const char* stateName(MsgState s) {
   return "?";
 }
 
+// Streams a stored Codec2 clip as WAV, decoding frame by frame as the browser reads.
+struct VoiceStream {
+  uint8_t clip[gw::kVoiceMaxBytes];
+  size_t len = 0;
+  uint8_t mode = 0;
+  size_t frames = 0;
+  AudioDecoder dec;
+  uint8_t header[44];
+  int16_t pcm[320];
+  size_t pcmFrame = SIZE_MAX;  // which frame `pcm` holds
+
+  size_t fill(uint8_t* buf, size_t maxLen, size_t index) {
+    size_t written = 0;
+    while (written < maxLen) {
+      size_t pos = index + written;
+      if (pos < 44) {
+        size_t n = min(maxLen - written, 44 - pos);
+        memcpy(buf + written, header + pos, n);
+        written += n;
+        continue;
+      }
+      size_t pcmPos = pos - 44;
+      size_t frameBytes = (size_t)dec.samples * 2;
+      size_t f = pcmPos / frameBytes;
+      if (f >= frames) break;
+      if (f != pcmFrame) {
+        codec2_decode_frame(f);
+      }
+      size_t off = pcmPos % frameBytes;
+      size_t n = min(maxLen - written, frameBytes - off);
+      memcpy(buf + written, (uint8_t*)pcm + off, n);
+      written += n;
+    }
+    return written;
+  }
+  void codec2_decode_frame(size_t f);
+};
+
+void writeWavHeader(uint8_t* h, uint32_t pcmBytes) {
+  auto u32 = [&](int at, uint32_t v) { gw::putU32(h + at, v); };
+  auto u16 = [&](int at, uint16_t v) { h[at] = v & 0xFF; h[at + 1] = v >> 8; };
+  memcpy(h, "RIFF", 4);
+  u32(4, 36 + pcmBytes);
+  memcpy(h + 8, "WAVEfmt ", 8);
+  u32(16, 16);
+  u16(20, 1);       // PCM
+  u16(22, 1);       // mono
+  u32(24, 8000);
+  u32(28, 16000);   // byte rate
+  u16(32, 2);
+  u16(34, 16);
+  memcpy(h + 36, "data", 4);
+  u32(40, pcmBytes);
+}
+
 void fillMessage(JsonObject o, const ChatMessage& m) {
   o["id"] = m.id;
   o["out"] = m.outgoing;
   o["st"] = stateName(m.state);
   o["text"] = m.text;
   o["ts"] = messengerEpochMs(m);
+  if (m.isVoice()) {
+    JsonObject v = o.createNestedObject("voice");
+    v["ms"] = m.voiceMs();
+    uint8_t mode;
+    uint8_t probe;
+    v["av"] = messengerVoiceCopy(m.id, &probe, 1, mode) > 0;  // still stored on the node
+  }
   if (!m.outgoing) {
     o["rssi"] = m.rssi;
     o["snr"] = m.snr;
@@ -298,6 +366,24 @@ void webBegin() {
   server.on("/script.js", HTTP_GET, [](AsyncWebServerRequest* r) {
     r->send(200, "application/javascript", SCRIPT_JS);
   });
+  // Voice messages as WAV (8 kHz, 16-bit mono), decoded on the node, so phones
+  // can play them in the browser over plain HTTP.
+  server.on("/voice", HTTP_GET, [](AsyncWebServerRequest* r) {
+    if (!r->hasParam("id")) return r->send(400);
+    uint32_t id = (uint32_t)strtoul(r->getParam("id")->value().c_str(), nullptr, 10);
+    auto st = std::make_shared<VoiceStream>();
+    st->len = messengerVoiceCopy(id, st->clip, sizeof(st->clip), st->mode);
+    if (!st->len || !st->dec.open(st->mode)) return r->send(404, "text/plain", "Voice message no longer stored");
+    st->frames = st->len / st->dec.bytes;
+    uint32_t pcmBytes = st->frames * st->dec.samples * 2;
+    writeWavHeader(st->header, pcmBytes);
+    AsyncWebServerResponse* resp = r->beginResponse(
+        "audio/wav", 44 + pcmBytes, [st](uint8_t* buf, size_t maxLen, size_t index) -> size_t {
+          return st->fill(buf, maxLen, index);
+        });
+    resp->addHeader("Cache-Control", "no-store");
+    r->send(resp);
+  });
   server.on("/favicon.ico", HTTP_GET, [](AsyncWebServerRequest* r) { r->send(204); });
   server.onNotFound([](AsyncWebServerRequest* r) {
     r->redirect("http://" + WiFi.softAPIP().toString() + "/");
@@ -359,3 +445,15 @@ void webOnCleared() {
 void webScheduleRestart(uint32_t delayMs) { restartAt = millis() + delayMs; }
 
 size_t webClientCount() { return ws.count(); }
+
+// Codec2 decodes frames in order (it keeps state between frames), so a seek
+// backwards restarts the decoder from the first frame.
+void VoiceStream::codec2_decode_frame(size_t f) {
+  if (pcmFrame == SIZE_MAX || f < pcmFrame) {
+    dec.open(mode);
+    pcmFrame = SIZE_MAX;
+  }
+  size_t from = pcmFrame == SIZE_MAX ? 0 : pcmFrame + 1;
+  for (size_t i = from; i <= f; i++) codec2_decode(dec.c2, pcm, clip + i * dec.bytes);
+  pcmFrame = f;
+}

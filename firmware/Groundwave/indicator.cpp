@@ -1,4 +1,5 @@
 #include "indicator.h"
+#include "audio.h"
 #include "config.h"
 #include "settings.h"
 
@@ -62,6 +63,8 @@ void startStep() {
 #if HAS_BUZZER
   if (st.hz && settings.sound) tone(PIN_BUZZER, st.hz, st.ms);
   else noTone(PIN_BUZZER);
+#elif HAS_AUDIO
+  if (st.hz && settings.sound) audioTone(st.hz, st.ms);  // the speaker replaces the buzzer
 #endif
   stepStartedAt = millis();
 }

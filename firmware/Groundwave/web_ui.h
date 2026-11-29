@@ -398,6 +398,11 @@ svg .fill { fill: currentColor; }
 @keyframes rx { from { opacity: 0; transform: translateY(6px); filter: brightness(1.8); } }
 .msg .hdr { font: 800 11.5px var(--mono); letter-spacing: .07em; text-transform: uppercase; margin-bottom: 2px; display: flex; gap: 8px; }
 .msg .body { white-space: pre-wrap; font-size: 16.5px; line-height: 1.45; font-weight: 450; }
+.msg .body.voice { display: flex; flex-direction: column; gap: 6px; white-space: normal; }
+.msg .vlabel { display: inline-flex; align-items: center; gap: 6px; font: 700 12.5px var(--mono); letter-spacing: .06em; }
+.msg .vlabel svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+.msg .body.voice audio { width: 100%; max-width: 260px; height: 36px; }
+.msg .vgone { font-size: 13px; color: var(--muted); }
 .msg .meta { font: 600 12px var(--mono); letter-spacing: .02em; color: var(--muted); margin-top: 3px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; justify-content: flex-end; user-select: none; }
 
 .msg.theirs { align-self: flex-start; border-left: 2px solid var(--rx); clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
@@ -695,6 +700,7 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
     one: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     two: '<svg viewBox="0 0 24 24"><path d="M2.5 12.5L7 17l9.5-9.5M10.5 15.5L12 17l9.5-9.5"/></svg>',
     warn: '<svg viewBox="0 0 24 24"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17v.3"/></svg>',
+    mic: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
     eye: '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg>',
   };
 
@@ -712,7 +718,7 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
 
   function buildBubble(m, animate) {
     const div = document.createElement("div");
-    const sos = m.text.startsWith(SOS_MARKER);
+    const sos = (m.text || "").startsWith(SOS_MARKER);
     div.className = `msg ${m.out ? "mine" : "theirs"} ${m.st}` + (sos ? " sos" : "") + (animate ? " new" : "");
     div.dataset.key = m.key;
     const hdr = m.out
@@ -722,7 +728,25 @@ const char SCRIPT_JS[] PROGMEM = R"RAWLITERAL(
       ? `${statusHtml(m)}<span>${fmtTime(m.ts)}</span>`
       : `<span>${fmtTime(m.ts)}</span>` + (m.rssi ? `<span>${m.rssi} dBm</span>` : "") + (m.snr ? `<span>SNR ${m.snr}</span>` : "");
     div.innerHTML = `<div class="hdr">${hdr}</div><div class="body"></div><div class="meta">${meta}</div>`;
-    div.querySelector(".body").textContent = m.text;
+    const body = div.querySelector(".body");
+    if (m.voice) {
+      // Voice messages are recorded with the node's TALK button; the node decodes
+      // them to WAV so any phone can play them over plain HTTP.
+      body.classList.add("voice");
+      const secs = (m.voice.ms / 1000).toFixed(1);
+      body.innerHTML = `<span class="vlabel">${ICON.mic}VOICE · ${secs} s</span>`;
+      if (m.voice.av && m.id) {
+        const a = document.createElement("audio");
+        a.controls = true;
+        a.preload = "none";
+        a.src = `/voice?id=${m.id}`;
+        body.append(a);
+      } else {
+        body.insertAdjacentHTML("beforeend", `<span class="vgone">No longer stored on the node</span>`);
+      }
+    } else {
+      body.textContent = m.text;
+    }
     if (m.out && m.st === "failed") {
       div.onclick = () => (m.id ? send({ t: "retry", id: m.id }) : resendTemp(m));
     }

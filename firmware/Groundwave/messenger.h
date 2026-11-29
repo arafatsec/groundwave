@@ -28,6 +28,12 @@ struct ChatMessage {
   uint32_t lastTryUs = 0;   // micros() of the last attempt (delivery timing)
   bool     waitRetry = false;
   uint32_t nextTryAt = 0;
+  // voice messages (push-to-talk): Codec2 frames kept in the clip pool
+  uint8_t  voiceMode = 0;
+  uint16_t voiceFrames = 0;   // 0 = text message
+  bool     voiceLive = false; // incoming clip was already played while it arrived
+  bool isVoice() const { return voiceFrames > 0; }
+  uint32_t voiceMs() const;
 };
 
 struct PeerInfo {
@@ -54,6 +60,8 @@ struct MessengerEvents {
   // Link test: rssi/snr = how we heard the reply; upRssi/upSnr = how the peer heard our ping.
   void (*onRange)(RangeEvent ev, uint32_t seq, int rssi, int snr, uint32_t rttMs, int upRssi, int upSnr) = nullptr;
   void (*onCleared)() = nullptr;
+  // Live push-to-talk: frames to play as they arrive (start / frames / end).
+  void (*onVoiceLive)(uint8_t mode, const uint8_t* frames, size_t len, bool start, bool end) = nullptr;
 };
 
 void messengerBegin(const MessengerEvents& events);
@@ -66,6 +74,16 @@ void     messengerSetTyping(bool typing);   // local user is (not) typing
 uint32_t messengerSendSos();                // emergency alert, e.g. from the SOS button
 void     messengerMarkSeen();               // a phone is showing the chat: tell the peer
 void     messengerClearHistory();
+
+// Push-to-talk. Start when the TALK button goes down, feed the encoded Codec2
+// frames while it is held, stop when it is released (sends or queues the clip).
+bool     messengerVoiceStart(uint8_t codecMode);
+void     messengerVoiceFeed(const uint8_t* frames, size_t len);
+uint32_t messengerVoiceStop();
+bool     messengerVoiceActive();
+uint8_t  messengerVoiceMode();   // Codec2 mode that suits the current radio link
+// Copies a stored clip (for the web player / replay). Thread-safe.
+size_t   messengerVoiceCopy(uint32_t msgId, uint8_t* out, size_t max, uint8_t& mode);
 
 size_t             messengerHistoryCount();
 const ChatMessage& messengerHistoryAt(size_t i);   // 0 = oldest
