@@ -2,13 +2,13 @@
 
 **Off-grid text messaging between two ESP32 radio nodes: no internet, no router, no SIM card.**
 
-Each phone connects to its own ESP32's Wi-Fi hotspot and opens a chat page. The two ESP32s pass messages to each other directly by radio: either the ESP32's **built-in radio (ESP-NOW)**, so two bare boards are all you need, or a **REYAX RYLR998 LoRa module** for kilometre range.
+Each phone connects to its own ESP32's Wi-Fi hotspot and opens a chat page. The two ESP32s pass messages to each other directly by radio: either the ESP32's **built-in radio (ESP-NOW)**, so two bare boards are all you need, or a **SX1262 LoRa radio (Ai-Thinker Ra-01SH)** for kilometre range.
 
 ```
  Phone A ──Wi-Fi──▶ ESP32 node 1  ◀── ESP-NOW / LoRa radio ──▶  ESP32 node 2 ◀──Wi-Fi── Phone B
 ```
 
-![Firmware build](https://img.shields.io/badge/firmware-v2.6.1-ffad1f) ![Platform](https://img.shields.io/badge/platform-ESP32-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey) [![Build](https://github.com/arafatsec/groundwave/actions/workflows/firmware.yml/badge.svg)](https://github.com/arafatsec/groundwave/actions/workflows/firmware.yml)
+![Firmware build](https://img.shields.io/badge/firmware-v2.7.0-ffad1f) ![Platform](https://img.shields.io/badge/platform-ESP32-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey) [![Build](https://github.com/arafatsec/groundwave/actions/workflows/firmware.yml/badge.svg)](https://github.com/arafatsec/groundwave/actions/workflows/firmware.yml)
 
 > 🙏 **Thanks to [SciCraft](https://github.com/SciCraft9)**, whose open-source [Offline_Messenger](https://github.com/SciCraft9/Offline_Messenger) was the starting point for this project. Groundwave's firmware and hardware have since been redesigned from scratch. See [CREDITS.md](CREDITS.md).
 
@@ -26,6 +26,8 @@ Each phone connects to its own ESP32's Wi-Fi hotspot and opens a chat page. The 
 - **Live presence.** Online/offline status, signal strength bars, and the other node's display name.
 - **Settings in the browser.** Display name, addresses, network ID, radio channel, Wi-Fi name and password, and buzzer. Stored on the board, so **one firmware works for both nodes**.
 - **SOS button.** Hold the node's button (or tap SOS in the app) to send an emergency alert that sounds an alarm on the other node.
+- **Long range.** An SX1262 LoRa radio with three range presets: text and SOS reach several kilometres, further with a rooftop antenna.
+- **Push-to-talk voice.** Hold TALK on the node and speak, like a walkie-talkie; it plays live on the other node or arrives as a voice message, encrypted like text.
 - **E-paper status screen.** A 1.54″ screen on the node shows a Wi-Fi QR code to join, link status, battery, the last message and SOS alerts, and keeps its image with no power.
 - **Solar powered.** A sticker panel built into the front cover tops up the battery; an external panel and MPPT charger run the node off-grid.
 - **Two-way link test.** Every reply reports how the other node heard you, so you see signal in both directions, plus round-trip time, packet loss and a live graph.
@@ -38,7 +40,8 @@ Each phone connects to its own ESP32's Wi-Fi hotspot and opens a chat page. The 
 | Mode | Per node | Range (line of sight) |
 |---|---|---|
 | **ESP-NOW** (default) | 1 × ESP32 dev board | ~100–200 m |
-| **LoRa** | ESP32 + REYAX RYLR998 (868/915 MHz) or RYLR498 (490 MHz) + antenna | several km |
+| **LoRa** | ESP32 + Ai-Thinker Ra-01SH (SX1262, 868 MHz) + antenna, on the carrier PCB | several km |
+| **LoRa (legacy)** | ESP32 + REYAX RYLR998 AT module | several km |
 
 Wiring diagram, pin map, parts list and power budget: [hardware/README.md](hardware/README.md). Carrier PCB (Gerbers, schematic, BOM): [hardware/pcb/](hardware/pcb/README.md). 3D-printable enclosure: [hardware/enclosure/](hardware/enclosure/README.md).
 
@@ -97,7 +100,9 @@ Compile-time options (pins, timing, limits) are in [`firmware/Groundwave/config.
 │   │   ├── settings.*             settings stored in NVS flash
 │   │   ├── protocol.h             over-the-air packet format
 │   │   ├── transport_espnow.cpp   ESP-NOW radio driver
-│   │   ├── transport_lora.cpp     RYLR998 LoRa driver
+│   │   ├── transport_sx1262.cpp   SX1262 LoRa driver (Node v2)
+│   │   ├── transport_lora.cpp     legacy RYLR998 LoRa driver
+│   │   ├── audio.cpp              push-to-talk: I2S mic/speaker, Codec2
 │   │   ├── messenger.*            outbox, ACKs, store-and-forward, history
 │   │   ├── web.*                  Wi-Fi hotspot, HTTP and WebSocket API
 │   │   ├── console.*              USB serial console

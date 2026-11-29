@@ -6,28 +6,43 @@ A Groundwave node is an ESP32 board plus optional parts. **Two bare ESP32 boards
 
 ## Pin map
 
-All signal pins avoid the ESP32 strapping pins (GPIO 0, 2, 5, 12, 15), so nothing attached can stop the board from booting. Defined in [`firmware/Groundwave/config.h`](../firmware/Groundwave/config.h).
+Groundwave Node v2 (carrier PCB v2). Strapping pins (GPIO 0, 2, 5, 12, 15) are used only where the attached part holds them at their safe boot level. Defined in [`firmware/Groundwave/config.h`](../firmware/Groundwave/config.h).
 
 | Function | ESP32 pin | Connects to | Notes |
 |---|---|---|---|
-| LoRa UART TX | GPIO17 (TX2) | LoRa module RXD | 115200 8N1 |
-| LoRa UART RX | GPIO16 (RX2) | LoRa module TXD | |
-| LoRa power | 3V3, GND | LoRa module VDD, GND | **3.3 V only**; 470 µF + 100 nF across VDD–GND at the module |
-| Status LED | GPIO27 | WS2812 / SK6812 DIN | 330 Ω in series; LED VCC to 3V3 |
-| Buzzer | GPIO25 | Passive piezo (+) | 100 Ω in series; piezo (−) to GND |
+| LoRa SPI SCK / MISO / MOSI | GPIO2 / GPIO18 / GPIO17 | Ra-01SH SCK, MISO, MOSI | SX1262 on VSPI through the GPIO matrix |
+| LoRa NSS / RESET | GPIO5 / GPIO4 | Ra-01SH NSS, RESET | |
+| LoRa DIO1 / BUSY | GPIO16 / GPIO15 | Ra-01SH DIO1, BUSY | DIO1 = packet sent/received interrupt |
+| LoRa antenna | — | U.FL on the carrier → pigtail → SMA on the top wall | Fit the antenna before transmitting |
+| Microphone | GPIO26 BCLK, GPIO25 WS, GPIO33 data | INMP441 I2S microphone | Cover harness J10 |
+| Speaker | GPIO26 BCLK, GPIO25 WS, GPIO27 data | MAX98357A I2S amplifier + 23 mm speaker | Plays voice and every status sound (replaces the buzzer) |
+| TALK button | GPIO39 | Push button to GND | 10 k pull-up R6; hold to talk |
 | SOS button | GPIO32 | Push button to GND | Internal pull-up; hold 2 s to send SOS |
+| Status LED | GPIO14 | WS2812 / SK6812 DIN | 330 Ω in series |
+| E-paper SPI | GPIO19 CLK, GPIO21 DIN, GPIO23 CS, GPIO22 DC | Display | Own HSPI bus, carrier J9 |
+| E-paper RST / BUSY | GPIO13 / GPIO12 | Display RST, BUSY | BUSY is low when idle, as GPIO12 needs at boot |
+| Battery monitor | GPIO35 | Battery + via 100 k / 100 k divider | Carrier J8 |
+| GPS (reserved) | GPIO34 | GPS module TX | Receive only; for location in SOS (roadmap) |
 | Factory reset | GPIO0 | On-board BOOT button | Hold 5 s while running |
-| GPS (reserved) | GPIO34 RX, GPIO33 TX | GPS module TX, RX | For location in SOS (roadmap) |
-| Battery monitor | GPIO35 | Battery + via 100 k / 100 k divider | On the carrier PCB (J8); shown in the app, console and e-paper |
-| E-paper SPI clock | GPIO18 | Display CLK | Carrier J9 (JST-PH 8-pin) |
-| E-paper SPI data | GPIO23 | Display DIN (MOSI) | |
-| E-paper CS / DC / RST | GPIO26 / GPIO4 / GPIO14 | Display CS, DC, RST | |
-| E-paper BUSY | GPIO13 | Display BUSY | Pulled down in firmware, so a node without a panel never hangs |
-| Power in | 5V / VIN, GND | Charger + boost module 5 V output | |
+| Power in | 5V / VIN, GND | Boost converter 5 V output (J7) | Also feeds the speaker amplifier |
+
+## Long-range radio and voice
+
+- **Radio:** Ai-Thinker **Ra-01SH** (Semtech SX1262, 803–930 MHz, up to +22 dBm), soldered to the carrier and driven directly over SPI. Three range presets trade speed for distance; both nodes must use the same one (`/preset 0|1|2`):
+
+  | Preset | LoRa setting | Best for | Voice |
+  |---|---|---|---|
+  | 0 Long range | SF11, 125 kHz | Text and SOS over the longest distance | Voice messages (Codec2 700 bit/s), slow |
+  | 1 Balanced (default) | SF9, 125 kHz | Everyday use | Voice messages (1200 bit/s) in a few seconds |
+  | 2 Fast | SF7, 250 kHz | Shorter links | Live push-to-talk (1300 bit/s) |
+
+  Default transmit power is 14 dBm (25 mW); `/power` raises it up to 22 dBm within the limit IUBAT obtains from BTRC.
+- **Push-to-talk:** hold TALK, speak, release. Speech is compressed with Codec2 and encrypted like any message. Over ESP-NOW or the fast preset it plays on the other node as you speak; otherwise it arrives as a voice message a few seconds later, and waits for the other node if it is offline. Phones play voice messages in the chat; recording from a phone is not possible over plain HTTP, so voice is recorded on the node.
+- **Range** (estimates for flat terrain with trees; field tests will replace them): text and SOS 2–5 km handheld, 8–15 km with a rooftop antenna; voice messages 1–3 km / 4–8 km; live voice 0.5–2 km / 2–5 km. Multi-hop relay (roadmap) extends all of them.
 
 ## Status signals
 
-The LED and buzzer report events with distinct patterns, readable in the dark or by ear:
+The LED and the speaker report events with distinct patterns, readable in the dark or by ear:
 
 | Event | LED | Sound |
 |---|---|---|
@@ -39,17 +54,18 @@ The LED and buzzer report events with distinct patterns, readable in the dark or
 | **SOS received** | red/orange flashing | **alternating alarm**, interrupts everything else |
 | Factory reset | purple | falling three notes |
 
-The buzzer can be switched off in ⚙ Settings; the LED always works.
+Status sounds can be switched off in ⚙ Settings (voice still plays); the LED always works.
 
 ## Parts list (per node)
 
 | Qty | Part | Purpose | Est. cost (৳) |
 |---|---|---|---|
 | 1 | ESP32 DevKit (ESP32-WROOM-32) | Processor, Wi-Fi hotspot, ESP-NOW | 700–900 |
-| 1 | REYAX RYLR998 LoRa module + 868 MHz antenna | Long-range link (optional) | 1,800–2,200 |
+| 1 | Ai-Thinker Ra-01SH (SX1262) LoRa module + U.FL-SMA pigtail + 868 MHz antenna | Long-range link | 900–1,400 |
+| 1 | INMP441 I2S microphone + MAX98357A I2S amplifier + 23 mm 8 Ω speaker | Push-to-talk voice and status sounds | 700–1,000 |
+| 1 | 12 mm momentary push button (TALK) + 10 k resistor | Push-to-talk | 80–120 |
 | 1 | 470 µF electrolytic + 100 nF ceramic capacitor | LoRa supply decoupling | 30 |
 | 1 | WS2812B / SK6812 LED (single) + 330 Ω | Status light | 40 |
-| 1 | Passive piezo buzzer + 100 Ω | Status sounds | 40 |
 | 1 | Momentary push button, panel mount | SOS | 60 |
 | 1 | 1.54″ e-paper module, 200 × 200, SPI (SSD1681, e.g. Waveshare / GoodDisplay GDEY0154D67) | Status screen: Wi-Fi QR, link, battery, last message, SOS | 1,200–1,600 |
 | 1 | CN3791 MPPT solar charger board (set for 6 V panels, 4.2 V output) | Solar charging of the 1S pack | 250–350 |
@@ -85,7 +101,7 @@ Estimates; field measurements will replace them.
 | Mode | Hardware | Range (line of sight) | Band |
 |---|---|---|---|
 | ESP-NOW (default) | ESP32 only | about 100–200 m | 2.4 GHz |
-| LoRa | + RYLR998 | several km | 866–868 MHz (Bangladesh) |
+| LoRa | + Ra-01SH (SX1262) | several km | 866–868 MHz (Bangladesh, approval through IUBAT/BTRC) |
 
 See [docs/lora.md](../docs/lora.md) for LoRa setup and frequency rules.
 

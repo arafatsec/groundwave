@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.7.0 (2026-11-30)
+
+### Added
+- **Long-range SX1262 radio** (Ai-Thinker Ra-01SH) driven directly over SPI with RadioLib: three range
+  presets (long range / balanced / fast), listen-before-talk, non-blocking sends, ACK timeouts that
+  follow the frame's airtime. Build with `sx_a` / `sx_b`; `/preset` and `/power` on the console.
+- **Push-to-talk voice**: hold TALK on the node, speak, release. Codec2 compression (vendored from the
+  original LGPL source, so Groundwave stays MIT), live playback over ESP-NOW and the fast preset,
+  voice messages with store-and-forward and missing-chunk repair otherwise. Phones play voice
+  messages in the chat (the node decodes them to WAV). `/talk <s>` records from the console.
+- **Carrier PCB v2**: Ra-01SH with U.FL antenna connector, one 9-pin cover harness (SOS, LED, mic,
+  speaker), TALK button connector; DRC and ERC clean.
+- **Enclosure**: speaker grille beside SOS, microphone port, TALK button in the side wall.
+- 4 voice unit tests (19 in total, all passing on the board).
+
+### Changed
+- New pin map for Node v2 (see hardware/README.md); the e-paper moves to its own SPI bus.
+- Status sounds play through the speaker; builds without audio parts keep the piezo buzzer.
+- 3 MB app partition (no OTA).
+- The RYLR998 driver stays as a legacy build (`lora_a` / `lora_b`).
+
 ## 2.6.1 (2026-11-29)
 
 ### Fixed

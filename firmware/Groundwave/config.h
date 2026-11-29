@@ -3,7 +3,7 @@
 // factory defaults and hardware constants.
 #pragma once
 
-#define FW_VERSION "2.6.1"
+#define FW_VERSION "2.7.0"
 #define PRODUCT_NAME "Groundwave"
 
 // ---------------------------------------------------------------- radio

@@ -206,7 +206,7 @@ void test_dedupe_window() {
 // ---------------------------------------------------------------- voice
 void test_voice_chunk_size_whole_frames() {
   TEST_ASSERT_EQUAL(160, gw::voiceChunkBytes(0, gw::kMaxPayload));   // 3200: 8-byte frames
-  TEST_ASSERT_EQUAL(156, gw::voiceChunkBytes(8, gw::kMaxPayload));   // 700C: 4-byte frames
+  TEST_ASSERT_EQUAL(160, gw::voiceChunkBytes(8, gw::kMaxPayload));   // 700C: 4-byte frames
   TEST_ASSERT_EQUAL(154, gw::voiceChunkBytes(4, gw::kMaxPayload));   // 1300: 7-byte frames
   TEST_ASSERT_EQUAL(0, gw::voiceChunkBytes(99, gw::kMaxPayload));    // unknown mode
   TEST_ASSERT_EQUAL(0, gw::voiceChunkBytes(0, 2));

@@ -12,7 +12,7 @@ A calm, consumer-grade case for the [Groundwave Node v1](../README.md): soft con
 
 ## Full assembly
 
-The carrier PCB (real KiCad 3D model), ESP32 DevKitC, RYLR998 LoRa module, 2 × 18650 cells and the solar charger, all in place:
+The carrier PCB (real KiCad 3D model), ESP32 DevKitC, Ra-01SH SX1262 LoRa module with its antenna pigtail, 2 × 18650 cells and the solar charger, all in place:
 
 | Inside | Exploded |
 |---|---|
@@ -22,7 +22,7 @@ Regenerate with `python hardware/enclosure/assembly_render.py` (needs `trimesh` 
 
 ## Design
 
-- **Front:** no visible fasteners. From the bottom: a flush red **SOS** button in a recessed well, the pill-shaped status light bar (LED and buzzer share a closed cavity behind it, with six small sound ports), the framed **1.54″ e-paper** window, the inlaid *groundwave* wordmark and a 0.8 mm recess for a **66 × 44 mm sticker solar panel** whose lead passes straight through the cover.
+- **Front:** no visible fasteners. From the bottom: a flush red **SOS** button in a recessed well beside the speaker grille (23 mm speaker for push-to-talk and status sounds), the pill-shaped status light bar (LED and buzzer share a closed cavity behind it, with six small sound ports), the framed **1.54″ e-paper** window, the inlaid *groundwave* wordmark and a 0.8 mm recess for a **66 × 44 mm sticker solar panel** whose lead passes straight through the cover.
 - **Back:** keyhole wall mounts (the node hangs on two screws and slides down to lock), screws hidden in counterbores, and the engraved line *Research by Miyan Research Institute, IUBAT*.
 - **Edges:** an 18 mm corner radius and 7 mm soft edges on the back and the face; the split line sits where the two colours meet.
 - **Ports** on the bottom (USB, solar cable gland) and the top (antenna) keep rain off them.
